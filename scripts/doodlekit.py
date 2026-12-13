@@ -728,29 +728,32 @@ def stylize(core: np.ndarray, brush: str, t: float, rng):
 
 def warp_wide_angle(rgb: np.ndarray, cx: float, cy: float, k1: float = 0.42,
                     zoom: float = 1.22, tilt_y: float = 0.0,
-                    valid_mask: np.ndarray | None = None) -> np.ndarray:
-    """Apply genuine 14-16mm optical fisheye / top-down wide-angle perspective around (cx, cy).
+                    valid_mask: np.ndarray | None = None,
+                    face_deadzone: float = 0.28) -> np.ndarray:
+    """Apply tasteful 12-15mm outer-barrel fisheye / top-down wide-angle perspective around (cx, cy).
 
-    - Positive k1 produces authentic barrel/fisheye curvature: straight background walls,
-      railings, and doorframes visibly bow outward near the perimeter while the subject at
-      the optical axis stays natural.
-    - Positive tilt_y produces authentic top-down wide-angle foreshortening (head & upper
-      shoulders appear closer/larger; waist & lower body genuinely taper inward toward the
-      bottom, matching 05-felt-tree.png).
+    - Inside `r <= face_deadzone` (the central face/IP zone), radial distortion stays strictly
+      flat (0% warp) so human faces, pet faces, and IP proportions NEVER bloat or distort!
+    - Outside `face_deadzone`, smooth cubic barrel curvature bends surrounding floor/bench/wall
+      lines outward while gentle top-down perspective guides the eye smoothly from crown downward.
     """
     H, W = rgb.shape[:2]
     ys, xs = np.mgrid[0:H, 0:W].astype(np.float32)
     u = min(H, W)
     nx = (xs - cx * W) / (0.5 * u)
     ny = (ys - cy * H) / (0.5 * u)
-    r2 = nx * nx + ny * ny
-    # Compute exact radial + keystone map; auto-fit zoom if any visible pixel would exceed bounds
-    radial = (1.0 + k1 * r2 + 0.08 * k1 * r2 * r2) / max(zoom, 0.5)
+    r = np.sqrt(nx * nx + ny * ny)
+    # Face-protected outer barrel curve: 0% distortion inside face_deadzone, smooth bend outside!
+    r_out = np.maximum(0.0, r - face_deadzone)
+    r2_out = r_out * r_out
+    radial = (1.0 + k1 * r2_out + 0.10 * k1 * r2_out * r2_out) / max(zoom, 0.5)
     sx = nx * radial
     sy = ny * radial
     if abs(tilt_y) > 1e-4:
-        persp_x = np.clip(1.0 + tilt_y * ny, 0.72, 1.48)
-        persp_y = np.clip(1.0 + 0.35 * tilt_y * ny, 0.80, 1.28)
+        # Gentle top-down taper starting below the head center (ny > 0) so head stays undistorted
+        ny_down = np.maximum(0.0, ny)
+        persp_x = np.clip(1.0 + tilt_y * ny_down, 1.0, 1.42)
+        persp_y = np.clip(1.0 + 0.28 * tilt_y * ny_down, 1.0, 1.22)
         sx = sx * persp_x
         sy = sy * persp_y
     map_x = (cx * W + sx * (0.5 * u)).astype(np.float32)
@@ -770,7 +773,7 @@ def warp_wide_angle(rgb: np.ndarray, cx: float, cy: float, k1: float = 0.42,
         map_y = (cy * H + (map_y - cy * H) / shrink).astype(np.float32)
     out = cv2.remap(rgb, map_x, map_y, interpolation=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
     # Subtle wide-angle optical vignette near rim for authentic lens depth
-    vig = np.clip(1.0 - 0.10 * np.clip(r2 - 0.35, 0.0, 2.0), 0.82, 1.0)[..., None].astype(np.float32)
+    vig = np.clip(1.0 - 0.10 * np.clip(r * r - 0.35, 0.0, 2.0), 0.82, 1.0)[..., None].astype(np.float32)
     return np.clip(out * vig, 0.0, 1.0)
 
 

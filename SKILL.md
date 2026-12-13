@@ -14,16 +14,16 @@ description: "Code-First Hybrid 圣诞涂鸦写真 Skill：常规涂鸦 100% 走
 - **严禁任何形式的用户确认门**：不要先发选款表问“这个方案可以吗”、不要问“是否开始生成”、不要在多图之间问“是否继续”、不要把中间底片/网格图发给用户审批。
 - 收到用户照片后，**在内部静默完成看图、分轨与防撞款分配，端到端直接跑完全部成片，一次性交付所有最终成片**（仅当用户压根没传照片或明确要求“先看方案别出图”时才询问）。
 
-## 铁律 1：人物五官、动作神态、动物五官与物品特征绝对零变化
+## 铁律 1：主体特征与 IP（人物 / 动物 / IP 角色 / 潮玩玩偶 / 物品）绝对零变化
 
-1. **所有常规原照涂鸦（Track A）**：严禁调用生图模型重绘原图。统一走本地 Python 引擎 `scripts/make_doodle.py` 在原图像素上无损叠加干蜡笔、粉笔和扁平贴纸——**人物五官、动作姿势、动物五官（眼神/毛色/斑纹/耳型）、衣物 Logo 与文字、随身物品与静物结构 100% 像素级保持原样**。
-2. **Track W（俯视鱼眼毛毡窗）只改相机视角与鱼眼镜头，绝不改动作**：
-   - 必须把原照当作**完全冻结的同一瞬间**——**严禁改变人物或动物的姿势、身体朝向、转头角度、视线方向、表情、手脚位置或抬手动作**，也绝不凭空新增手势或强迫转头看镜头！
-   - 仅仅把虚拟相机挪到更高的俯视角度并换上 14–16mm 鱼眼镜头，拍出“仿佛另一台高机位鱼眼相机在同一瞬间拍下”的透视效果。
+1. **所有常规原照涂鸦（Track A）**：严禁调用生图模型重绘原图。统一走本地 Python 引擎 `scripts/make_doodle.py` 在原图像素上无损叠加干蜡笔、粉笔和扁平贴纸——**人物五官与配饰（含眼镜框型）、动物五官（眼神/毛色/斑纹/耳型）、IP 角色与潮玩/动漫/毛绒玩偶形象（造型/五官比例/配色/标志性配件）、衣物 Logo 与文字、静物结构 100% 像素级保持原样**。
+2. **Track W（俯视鱼眼毛毡窗）只改相机视角与鱼眼镜头，绝不改动作与主体/IP**：
+   - 必须把原照当作**完全冻结的同一瞬间**——**严禁改变人物、动物或 IP 角色的姿势、身体朝向、转头角度、视线方向、表情、手脚位置或抬手动作**，也绝不凭空新增手势或强迫转头看镜头！
+   - 仅仅把虚拟相机挪到更高的俯视角度并换上 8–10mm 鱼眼镜头，拍出“仿佛另一台高机位鱼眼相机在同一瞬间拍下”的透视效果。
 3. **所有涉及生图模型的场景（Track W & Track B）**：
-   - 生图模型**只负责摄影镜头重拍**，**严禁在生图阶段画任何涂鸦、贴纸或英文文字**（避免模型分心导致五官/动作漂移或文字乱码）。
-   - 提示词必须显式锁死：**原人物五官比例、眼鼻嘴轮廓、发型、肤色、年龄感、眼镜/耳饰；原动物品种、毛色分布、眼鼻嘴与表情；原衣物款式、印字/Logo 与物品结构特征**（Track W 还要锁死原姿势、手势、转头与视线方向），严禁任何美颜、换脸、磨皮、改动作或改动物品外形。
-   - 生成底片后必须先对照原照放大验收；只要人物五官、动作（Track W）、动物特征或物品细节出现任何变化，**绝不放行**，立即回到原照强化约束重拍（若仍无法保持一致，改用 Track A 原片无损涂鸦并如实说明）。
+   - 生图模型**只负责摄影镜头重拍**，**严禁在生图阶段画任何涂鸦、贴纸或英文文字**（避免模型分心导致五官/IP 漂移或文字乱码）。
+   - 提示词必须显式锁死：**原人物五官比例、眼鼻嘴轮廓、发型、肤色、年龄感、眼镜款式/耳饰；原动物品种、毛色分布、眼鼻嘴与表情；原 IP 角色/动漫形象/潮玩手办/毛绒玩偶的精确造型、头身比例、五官样式、花纹配色与标志性道具；原衣物款式、印字/Logo 与物品结构特征**（Track W 还要锁死原姿势、手势、转头与视线方向），严禁任何美颜、换脸、磨皮、二次创作/同人化改绘 IP、改动作或改动物品外形。
+   - 生成底片后必须先在内部对照原照放大验收；只要人物五官/眼镜、动作（Track W）、动物特征、**IP 形象细节**或物品印字出现任何变化，**绝不放行**，立即回到原照强化特征约束重拍（若仍无法保持 100% 一致，自动退回 Track A 原片无损涂鸦或本地 `--felt-mode composite` 像素级保真出片，绝不为了视角牺牲主体与 IP 一致性）。
 
 ---
 
@@ -45,12 +45,12 @@ description: "Code-First Hybrid 圣诞涂鸦写真 Skill：常规涂鸦 100% 走
 - **核心要求**：这两款**必须是「冻结同一瞬间、机位悬在头顶正上方 80°–85° 几乎垂直向下 + 8–10mm 鱼眼镜头、画面零地平线/零墙面、背景 100% 只有脚下地面」的极夸张大头小脚 3D 视角**——**绝不改变原人物/动物的姿势、手势、转头角度、视线方向与表情**，同时头/帽/上肩极大、腰腿急剧向下压缩成倒三角、双脚缩得很小落在地面上！
 - **标准两步混合管线（详见 [references/windows.md](references/windows.md)）**：
   1. **Step W1（生图模型只出干净 3:4 极陡 80°–85° 纯地面垂直俯视鱼眼底片）**：仅传用户原照作唯一身份/动作/物品/场景参考，按 `references/windows.md` 在**完全锁死原动作、原表情、原视线与原五官/物品特征**的前提下，改用 **80°–85° 纯地面零墙面大头小脚鱼眼视角**，且**上方留足约 1/3 地面空隙（头顶自约 28%–34% 处开始、左右各留 ~20% 边距）**避免顶部毛毡遮挡头顶与手臂，保存到 `/tmp/w1_fisheye_<i>.png`（**严禁画毛毡框、涂鸦、文字**），并内部对照原照严格验脸、验动作、验物。
-  2. **Step W2（Python 稳定合成实拍透明毛毡 + 干粉笔点缀）**：立刻用 `--felt-mode no_warp` 将包内高分辨率实拍透明素材 `assets/round-felt.png` 或 `assets/tree-felt.png` 与精准避脸/避手的干粉笔音符/雪花/`!!` 合成在俯视鱼眼底片上：
+  2. **Step W2（Python 强鱼眼光学强化 + 实拍透明毛毡 + 干粉笔点缀）**：立刻用 `--felt-mode fisheye` 在 80°–85° 纯地面俯视底片上叠加明显的 8mm 球面鱼眼桶形弯曲（自动对齐头顶避开顶部 1/3 毛毡、中心主体与 IP 零走样、四周地面与边线强烈鱼眼外弯），并合成内置实拍透明素材 `assets/round-felt.png` 或 `assets/tree-felt.png` 及避脸避手干粉笔点缀：
      ```bash
-     python scripts/make_doodle.py /tmp/w1_fisheye_1.png out_red.png  --look red_window --felt-mode no_warp --no-spec
-     python scripts/make_doodle.py /tmp/w1_fisheye_2.png out_tree.png --look felt_tree  --felt-mode no_warp --no-spec
+     python scripts/make_doodle.py /tmp/w1_fisheye_1.png out_red.png  --look red_window --felt-mode fisheye --no-spec
+     python scripts/make_doodle.py /tmp/w1_fisheye_2.png out_tree.png --look felt_tree  --felt-mode fisheye --no-spec
      ```
-  - *（若 Step W1 已带毛毡前景一起生成，则 Step W2 传 `--felt-mode accent_only` 仅叠加稳定粉笔点缀；仅当原照本身已是高机位俯拍且用户明确要求“完全不动原图像素”时，才用 `--felt-mode composite` 做纯本地光学合成。）*
+  - *（若底片本身鱼眼畸变已足够强不想二次弯曲，改传 `--felt-mode no_warp`；若 Step W1 已带毛毡前景一起生成，传 `--felt-mode accent_only`；仅当原照本身已是高机位俯拍且禁止生图时，用 `--felt-mode composite`。）*
 
 ### Track B — 大头照 / 证件照两步混合管线（干净胶片底片 + Python 稳定涂鸦）
 - **适用**：纯大头照、证件照、极近脸部特写或背景极窄无法直接加涂鸦的输入。
@@ -100,11 +100,12 @@ python scripts/make_doodle.py photo.jpg out.png --look palm_gift --variant eyes 
 python scripts/make_doodle.py photo.jpg out.png --look santa_sack --side right --no-spec
 
 # Track W 毛毡窗混合收尾：
-#   no_warp     -> 将实拍透明毛毡 + 干粉笔点缀合成到 Step W1 干净俯视鱼眼底片上（推荐）
+#   fisheye     -> Step W2 推荐！叠加明显 8mm 球面鱼眼桶形弯曲 + 顶部 1/3 安全留空 + 实拍透明毛毡 + 干粉笔点缀
+#   no_warp     -> 仅做顶部 1/3 安全留空 + 贴实拍透明毛毡（不额外施加光学鱼眼）
 #   accent_only -> 给 Step W1 已含毛毡前景的俯视鱼眼图仅加稳定干粉笔点缀
 #   composite   -> 仅用于本身已是高机位俯拍的原照（纯本地零生图）
-python scripts/make_doodle.py /tmp/w1_fisheye.png out_red.png  --look red_window --felt-mode no_warp --no-spec
-python scripts/make_doodle.py /tmp/w1_fisheye.png out_tree.png --look felt_tree  --felt-mode no_warp --no-spec
+python scripts/make_doodle.py /tmp/w1_fisheye.png out_red.png  --look red_window --felt-mode fisheye --no-spec
+python scripts/make_doodle.py /tmp/w1_fisheye.png out_tree.png --look felt_tree  --felt-mode fisheye --no-spec
 python scripts/make_doodle.py /tmp/w1_felt.png    out_tree.png --look felt_tree  --felt-mode accent_only --no-spec
 
 # 跨平台原片像素保护（如需从手动 image_gen 涂鸦中锁死原片人脸与背景）

@@ -599,25 +599,29 @@ def look_tree_star(p: dk.Painter, c: PhotoContext, rng):
 
 
 def look_red_window(p: dk.Painter, c: PhotoContext, rng):
-    """02-red-window.png: Genuine 14mm optical fisheye warp + bundled real RGBA
+    """02-red-window.png: Genuine 8-12mm optical fisheye warp + bundled real RGBA
     assets/round-felt.png + crisp white chalk music note & snowflakes inside open space.
     Supports --felt-mode:
-      composite   (default) optical 14mm fisheye warp + real round-felt.png + chalk accents
-      no_warp     composite real round-felt.png + chalk accents onto an already fisheye photo
-      accent_only photo already shot through red felt (e.g. from image_gen); add ONLY chalk accents
+      fisheye     (recommended for Step W2) strong 8mm optical fisheye bulge + safe top-1/3
+                  headroom alignment + real round-felt.png + chalk accents
+      composite   (pure local fallback) optical fisheye warp + real round-felt.png + accents
+      no_warp     zero optical warp, safe headroom alignment + real round-felt.png + accents
+      accent_only photo already shot through red felt; add ONLY chalk accents
     """
     if c.felt_mode == "accent_only":
         felt_a = dk.estimate_existing_felt_mask(p.img, "red")
     else:
         target_cx = c.face_cx if c.face else c.subj_cx
         target_cy = (c.face_cy + 0.07) if c.face else (c.primary[1] + 0.35 * c.subj_h)
+        k1 = 0.58 if c.felt_mode == "fisheye" else 0.48
+        zm = 1.12 if c.felt_mode == "fisheye" else 1.14
         comp, felt_a = dk.composite_felt_window(
             p.img, "round-felt.png",
             target_cx=target_cx, target_cy=target_cy,
             head_top=c.head_top,
-            hole_cx=0.494, hole_cy=0.505,
+            hole_cx=0.494, hole_cy=0.46,
             safe_head_y=0.28,
-            k1=0.46, zoom=1.24, tilt_y=0.0,
+            k1=k1, zoom=zm, tilt_y=0.12 if c.felt_mode == "fisheye" else 0.0,
             apply_warp=(c.felt_mode != "no_warp"),
         )
         p.img = comp
@@ -702,9 +706,9 @@ def look_confetti(p: dk.Painter, c: PhotoContext, rng):
 
 
 def look_felt_tree(p: dk.Painter, c: PhotoContext, rng):
-    """05-felt-tree.png: True 16mm top-down wide-angle perspective foreshortening + bundled
+    """05-felt-tree.png: Pronounced 8-12mm fisheye + top-down wide-angle perspective + bundled
     real RGBA assets/tree-felt.png + crisp white chalk '!!' beside head.
-    Supports --felt-mode: composite | no_warp | accent_only.
+    Supports --felt-mode: fisheye | composite | no_warp | accent_only.
     """
     if c.felt_mode == "accent_only":
         felt_a = dk.estimate_existing_felt_mask(p.img, "green")
@@ -713,13 +717,17 @@ def look_felt_tree(p: dk.Painter, c: PhotoContext, rng):
         face_big = (c.face_h > 0.22) if c.face else False
         target_cy = (c.face_cy + 0.02) if c.face else (c.primary[1] + 0.30 * c.subj_h)
         hole_cy = 0.48 if face_big else 0.44
+        if c.felt_mode == "fisheye":
+            k1, zm, ty, hcy = 0.52, 1.10, 0.14, 0.46
+        else:
+            k1, zm, ty, hcy = 0.42, (1.10 if face_big else 1.14), 0.24, hole_cy
         comp, felt_a = dk.composite_felt_window(
             p.img, "tree-felt.png",
             target_cx=target_cx, target_cy=target_cy,
             head_top=c.head_top,
-            hole_cx=0.510, hole_cy=hole_cy,
+            hole_cx=0.510, hole_cy=hcy,
             safe_head_y=0.33,
-            k1=0.32, zoom=(1.14 if face_big else 1.20), tilt_y=0.26,
+            k1=k1, zoom=zm, tilt_y=ty,
             apply_warp=(c.felt_mode != "no_warp"),
         )
         p.img = comp
@@ -1185,8 +1193,8 @@ def main():
     ap.add_argument("--side", default="auto", choices=["auto", "left", "right"],
                     help="Expand direction for santa_sack / palm_gift")
     ap.add_argument("--variant", default=None, help="Sub-variant (e.g. stars / eyes for palm_gift)")
-    ap.add_argument("--felt-mode", default="composite", choices=["composite", "no_warp", "accent_only"],
-                    help="For red_window/felt_tree: composite (local optics+felt), no_warp (felt onto pre-warped photo), accent_only (chalk accents onto image_gen felt photo)")
+    ap.add_argument("--felt-mode", default="composite", choices=["fisheye", "composite", "no_warp", "accent_only"],
+                    help="For red_window/felt_tree: fisheye (Step W2 strong 8mm optical fisheye + felt), composite (local optics+felt), no_warp (felt onto pre-warped photo), accent_only (chalk accents onto image_gen felt photo)")
     ap.add_argument("--seed", type=int, default=None, help="Deterministic random seed")
     ap.add_argument("--spec", default=None, help="Load parameters from JSON spec file")
     ap.add_argument("--spec-out", default=None, help="Save spec JSON to custom path")
