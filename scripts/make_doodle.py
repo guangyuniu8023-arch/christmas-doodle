@@ -1015,6 +1015,8 @@ def look_holly_frame(p: dk.Painter, c: PhotoContext, rng):
         s_y = -1 if cy > 0.5 else 1
         g.path([(cx * p.W, cy * p.H), ((cx + s_x * 0.08) * p.W, cy * p.H)], color="red", brush="crayon", width=1.1)
         g.path([(cx * p.W, cy * p.H), (cx * p.W, (cy + s_y * 0.08) * p.H)], color="red", brush="crayon", width=1.1)
+        c.claimed.append((min(cx, cx + s_x * 0.09) - 0.02, min(cy, cy + s_y * 0.09) - 0.02,
+                          max(cx, cx + s_x * 0.09) + 0.02, max(cy, cy + s_y * 0.09) + 0.02))
     p.draw_geo(g, {"main": dk.hex2rgb("red")}, "crayon", dk.BRUSH_W["crayon"] * p.u, rng, size_px=p.u * 0.15)
 
     # Clean English header in the cleanest open strip
