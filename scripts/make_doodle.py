@@ -49,7 +49,7 @@ YUNET = os.path.join(HERE, "face_detection_yunet_2023mar.onnx")
 ALL_LOOKS = (
     "tree_star", "red_window", "gift_spiral", "confetti", "felt_tree",
     "lettering", "palm_gift", "santa_sack", "ribbon_tree",
-    "holly_frame", "santa_hat_pop", "snow_doodle",
+    "holly_frame", "santa_hat_pop", "snow_doodle", "fairy_garland", "ribbon_bow",
 )
 
 
@@ -661,42 +661,46 @@ def look_red_window(p: dk.Painter, c: PhotoContext, rng):
 
 
 def look_gift_spiral(p: dk.Painter, c: PhotoContext, rng):
-    """03-gift-spiral.png: Isometric green gift box with yellow ribbon & red bow +
-    vivid green dry-crayon 3D coil hugging body silhouette + large pop confetti dots."""
+    """03-gift-spiral.png: Snug criss-cross dry-crayon green wrap hugging a standing body
+    silhouette (3D occlusion) + green gift box ONLY on explicit --anchor / clean open side +
+    soft matte dry-crayon polka dots."""
     sx0, sy0, sx1, sy1 = c.primary
     top_y = (c.face[3] + 0.03) if c.face else (sy0 + 0.24 * c.subj_h)
-    bot_y = min(0.92, sy1 - 0.04 * c.subj_h)
+    bot_y = min(0.90, sy1 - 0.08 * c.subj_h)
 
-    # 1. Green dry-crayon loops hugging the real body silhouette (3D front/back)
-    fracs = [0.06, 0.24, 0.44, 0.72] if c.is_full_body else [0.10, 0.36, 0.66]
+    # 1. Thick dry-crayon green criss-cross coils hugging the real body silhouette (matches ref 03!)
+    fracs = [0.06, 0.20, 0.34, 0.48, 0.76] if c.is_full_body else [0.10, 0.28, 0.48, 0.72]
+    tilts = [-12, 11, -10, 9, -6]
     for idx, f in enumerate(fracs):
         ly = top_y + f * (bot_y - top_y)
-        if ly > 0.94:
+        if ly > 0.92:
             continue
         band = c.mask_band(ly)
         rcx = band[0] if band else c.subj_cx
-        body_hw = band[1] if band else c.subj_w * 0.38
-        # Tight silhouette fit (hug body with ~18-24% clearance)
-        rx = min(0.32, body_hw * 1.22 + 0.018)
-        ry = max(0.022, rx * 0.24)
-        rot_r = math.radians(-10 if idx % 2 == 0 else 8)
-        draw_3d_ring(p, rcx, ly, rx, ry, rot_r, "green", "crayon", 1.10, c.mask, rng)
+        body_hw = band[1] if band else c.subj_w * 0.36
+        # Snug hug around real body width (~12-18% clearance, never wide floating loops)
+        rx = min(0.28, body_hw * 1.15 + 0.014)
+        ry = max(0.018, rx * 0.21)
+        rot_r = math.radians(tilts[idx % len(tilts)])
+        draw_3d_ring(p, rcx, ly, rx, ry, rot_r, "green", "crayon", 1.25, c.mask, rng)
 
-    # 2. Isometric green gift box perched beside waist/hand (or explicit --anchor)
+    # 2. Isometric green gift box placed on explicit --anchor (outstretched palm) or clean outer side
+    avoid = None
     if c.anchor:
         gx, gy = c.anchor
-    else:
-        band_mid = c.mask_band(min(0.82, top_y + 0.14 * (bot_y - top_y)))
-        bcx, bhw = band_mid if band_mid else (c.subj_cx, c.subj_w * 0.35)
+        draw_shape_at(p, "pop_gift_green", gx, gy, 0.056, rng, brush="flat", rot_deg=rng.uniform(-4, 4))
+        avoid = (gx - 0.08, gy - 0.08, gx + 0.08, gy + 0.08)
+    elif c.is_full_body and max(c.open_left, c.open_right) >= 0.20:
+        band_mid = c.mask_band(min(0.75, top_y + 0.14 * (bot_y - top_y)))
+        bcx, bhw = band_mid if band_mid else (c.subj_cx, c.subj_w * 0.32)
         sign = 1.0 if c.best_side == "right" else -1.0
-        gx = float(np.clip(bcx + sign * (bhw + 0.055), 0.12, 0.88))
-        gy = float(np.clip(top_y + 0.05, 0.22, 0.72))
-    draw_shape_at(p, "pop_gift_green", gx, gy, 0.065, rng, brush="flat",
-                  rot_deg=rng.uniform(-5, 5))
+        gx = float(np.clip(bcx + sign * (bhw + 0.07), 0.12, 0.88))
+        gy = float(np.clip(top_y + 0.04, 0.22, 0.68))
+        draw_shape_at(p, "pop_gift_green", gx, gy, 0.054, rng, brush="flat", rot_deg=rng.uniform(-4, 4))
+        avoid = (gx - 0.08, gy - 0.08, gx + 0.08, gy + 0.08)
 
-    # 3. Bold near-to-far vivid marker confetti dots around clean frame margins
-    scatter_pop_confetti(p, c, rng, count_fg=5, count_mid=3, count_bg=0,
-                         avoid_rect=(gx - 0.08, gy - 0.08, gx + 0.08, gy + 0.08))
+    # 3. Hand-dabbed matte dry-crayon polka dots around clean frame margins
+    scatter_pop_confetti(p, c, rng, count_fg=4, count_mid=4, count_bg=0, avoid_rect=avoid)
 
 
 def look_confetti(p: dk.Painter, c: PhotoContext, rng):
@@ -892,44 +896,44 @@ def look_santa_sack(p: dk.Painter, c: PhotoContext, rng):
     side = c.best_side
     s = 1.0 if side == "right" else -1.0
 
-    # Anchor neck of the sack near the outer shoulder/hand on the open side (never over face/chin!)
+    # Anchor neck of the sack cleanly at the OUTER shoulder edge on the open side (NEVER over chest!)
     if c.anchor:
         nx, ny = c.anchor
     else:
-        ny = float(np.clip((c.face[3] + 0.085) if c.face else (c.primary[1] + 0.36 * c.subj_h), 0.36, 0.66))
+        ny = float(np.clip((c.face[3] + 0.045) if c.face else (c.primary[1] + 0.28 * c.subj_h), 0.30, 0.56))
         band = c.mask_band(ny)
-        bcx, bhw = band if band else (c.subj_cx, c.subj_w * 0.35)
-        nx = float(np.clip(bcx + s * min(bhw * 0.88, 0.16), 0.16, 0.84))
+        bcx, bhw = band if band else (c.subj_cx, c.subj_w * 0.34)
+        nx = float(np.clip(bcx + s * (bhw + 0.015), 0.16, 0.84))
 
-    # Build sweeping teardrop/balloon Santa sack expanding toward the open edge
+    # Build plump rounded teardrop Santa sack expanding smoothly into the open side (matching ref 08!)
     far_x = 0.96 if side == "right" else 0.04
-    span_x = abs(far_x - nx)
-    span_x = max(0.32, span_x)
-    top_y = max(0.08, ny - 0.40)
-    bot_y = min(0.76, ny + 0.18)
+    span_x = max(0.32, abs(far_x - nx))
+    top_y = max(0.06, ny - 0.38)
+    bot_y = min(0.72, ny + 0.16)
 
     sack_pts = [
-        (nx, ny - 0.01),
-        (nx + s * span_x * 0.22, top_y + 0.14),
-        (nx + s * span_x * 0.62, top_y),
-        (nx + s * span_x * 0.98, top_y + 0.16),
-        (nx + s * span_x * 1.02, 0.5 * (top_y + bot_y) + 0.06),
-        (nx + s * span_x * 0.76, bot_y),
-        (nx + s * span_x * 0.32, bot_y - 0.04),
-        (nx, ny + 0.03),
+        (nx, ny - 0.015),
+        (nx + s * span_x * 0.28, top_y + 0.12),
+        (nx + s * span_x * 0.66, top_y),
+        (nx + s * span_x * 0.96, top_y + 0.10),
+        (nx + s * span_x * 1.03, 0.5 * (top_y + bot_y) + 0.04),
+        (nx + s * span_x * 0.86, bot_y - 0.01),
+        (nx + s * span_x * 0.42, bot_y),
+        (nx + s * span_x * 0.12, ny + 0.04),
+        (nx, ny + 0.025),
     ]
     sack_px = [(x * p.W, y * p.H) for x, y in sack_pts]
     g_sack = dk.Geo()
-    g_sack.path(dk.catmull(sack_px, closed=False, n=14), color="red", brush="crayon", width=1.45)
-    # Cute red flared sack neck tassel + white ribbon tie right at the grip point
-    neck = [(nx * p.W, ny * p.H - 0.018 * p.u),
-            ((nx - s * 0.075) * p.W, ny * p.H - 0.050 * p.u),
-            ((nx - s * 0.085) * p.W, ny * p.H + 0.032 * p.u),
-            (nx * p.W, ny * p.H + 0.025 * p.u)]
+    g_sack.path(dk.catmull(sack_px, closed=False, n=14), color="red", brush="crayon", width=1.40)
+    # Compact red flared sack-mouth + crisp white chalk bow tie right at the outer shoulder edge
+    neck = [(nx * p.W, ny * p.H - 0.012 * p.u),
+            ((nx - s * 0.036) * p.W, ny * p.H - 0.034 * p.u),
+            ((nx - s * 0.042) * p.W, ny * p.H + 0.024 * p.u),
+            (nx * p.W, ny * p.H + 0.018 * p.u)]
     g_sack.fill(neck, color="red", brush="crayon", separate=True)
-    g_sack.path([((nx - s * 0.015) * p.W, ny * p.H - 0.026 * p.u),
-                 ((nx - s * 0.015) * p.W, ny * p.H + 0.030 * p.u)],
-                color="white", brush="chalk", width=1.5)
+    g_sack.path([((nx - s * 0.006) * p.W, ny * p.H - 0.020 * p.u),
+                 ((nx - s * 0.006) * p.W, ny * p.H + 0.024 * p.u)],
+                color="cream", brush="chalk", width=1.4)
     p.draw_geo(g_sack, {"main": dk.hex2rgb("red")}, "crayon", dk.BRUSH_W["crayon"] * p.u,
                rng, size_px=span_x * p.W)
 
@@ -1043,27 +1047,93 @@ def look_holly_frame(p: dk.Painter, c: PhotoContext, rng):
 
 
 def look_santa_hat_pop(p: dk.Painter, c: PhotoContext, rng):
-    """11 santa_hat_pop (bonus): Crisp dry-crayon Santa hat with fluffy white trim fitted to
-    head (or subject top) + playful yellow sparkles + short English chalk greeting."""
-    targets = c.faces[:2] if c.faces else [[c.subj_cx - 0.12, c.primary[1] + 0.04,
-                                            c.subj_cx + 0.12, c.primary[1] + 0.28]]
+    """11 santa_hat_pop: Tasteful dry-crayon Santa hat with woolly cream cuff resting naturally
+    ON TOP of the hair crown (never crushing eyebrows!) + chalk sparkles + short English greeting."""
+    targets = c.faces[:2] if c.faces else [[c.subj_cx - 0.10, c.primary[1] + 0.06,
+                                            c.subj_cx + 0.10, c.primary[1] + 0.26]]
     for idx, (fx0, fy0, fx1, fy1) in enumerate(targets):
         fw, fh = fx1 - fx0, fy1 - fy0
-        hx = 0.5 * (fx0 + fx1)
-        hy = max(0.06, fy0 - fh * 0.24)
-        hr = float(np.clip(fw * 0.62, 0.065, 0.16))
+        # Sit lightly on the upper crown of the hair (above forehead, NEVER covering eyes/brows!)
+        hr = float(np.clip(fw * 0.48, 0.048, 0.115))
+        hx = 0.5 * (fx0 + fx1) + (0.015 * fw if idx % 2 == 0 else -0.015 * fw)
+        hy = max(hr * 0.72 + 0.015, fy0 - fh * 0.36)
         draw_shape_at(p, "santa_hat_pop", hx, hy, hr, rng, brush="crayon",
-                      rot_deg=(-12 if idx % 2 == 0 else 10), flip=(idx % 2 == 1))
-        c.claimed.append((hx - hr * 1.2, hy - hr * 1.1, hx + hr * 1.2, hy + hr * 1.1))
-        # Yellow sparkles next to hat pom-pom
-        sp_x = np.clip(hx + (hr * 0.95 if idx % 2 == 0 else -hr * 0.95), 0.06, 0.94)
-        draw_shape_at(p, "sparkle4", sp_x, max(0.06, hy - 0.02), 0.022, rng, brush="marker", color="yellow")
+                      rot_deg=(-11 if idx % 2 == 0 else 11), flip=(idx % 2 == 1))
+        c.claimed.append((hx - hr * 1.25, hy - hr * 1.15, hx + hr * 1.25, hy + hr * 1.05))
+        # Subtle warm sparkles & tiny snow dot near pom-pom
+        sp_x = float(np.clip(hx + (hr * 1.05 if idx % 2 == 0 else -hr * 1.05), 0.06, 0.94))
+        draw_shape_at(p, "sparkle4", sp_x, max(0.06, hy - 0.01), 0.019, rng, brush="chalk", color="yellow")
+        draw_shape_at(p, "asterisk_chalk", float(np.clip(hx - (hr * 1.0 if idx % 2 == 0 else -hr * 1.0), 0.06, 0.94)),
+                      max(0.06, hy - hr * 0.35), 0.015, rng, brush="chalk", color="cream")
 
     text = c.text or "merry & bright"
     tx, ty = c.find_open_spot(0.46, 0.11, y_range=(0.08, 0.92), x_range=(0.16, 0.84), w_subj=30.0)
-    col = "white" if c.lum_at(tx, ty, 0.08) < 0.48 else "red"
-    draw_text_crayon(p, text, tx, ty, c.font_key or "coming", int(p.u * 0.068), col, "chalk",
-                     rng, rot_deg=rng.uniform(-4, 4), dilate=1)
+    col = "cream" if c.lum_at(tx, ty, 0.08) < 0.50 else "red"
+    draw_text_crayon(p, text, tx, ty, c.font_key or "coming", int(p.u * 0.064), col, "chalk",
+                     rng, rot_deg=rng.uniform(-3.5, 3.5), dilate=1)
+    # 2 delicate chalk snowflakes in remaining open corners
+    for _ in range(2):
+        sx, sy = c.find_open_spot(0.09, 0.09, y_range=(0.08, 0.92), x_range=(0.08, 0.92), w_subj=22.0)
+        draw_shape_at(p, "snowflake_chalk", sx, sy, rng.uniform(0.022, 0.030), rng, brush="chalk", color="cream")
+
+
+def look_fairy_garland(p: dk.Painter, c: PhotoContext, rng):
+    """13 fairy_garland: Delicate draped white dry-chalk fairy-light wire along top edge with
+    warm glowing red/yellow/green/cream crayon bulbs + subtle chalk sparkles & English greeting."""
+    # Draped shallow catenary curve hugging the top margin cleanly above the head
+    y_edge = 0.045
+    dip = min(0.115, max(0.055, c.head_top * 0.42))
+    xs = np.linspace(0.01, 0.99, 44)
+    ys = y_edge + dip * np.sin(math.pi * xs) + 0.008 * np.sin(3.0 * math.pi * xs)
+    wire_px = np.stack([xs * p.W, ys * p.H], 1)
+    g = dk.Geo()
+    g.path(wire_px, color="cream", brush="chalk", width=0.85)
+    p.draw_geo(g, {"main": dk.hex2rgb("cream")}, "chalk", dk.BRUSH_W["chalk"] * p.u, rng, size_px=p.W)
+    c.claimed.append((0.0, 0.0, 1.0, y_edge + dip + 0.055))
+
+    bulb_cols = ["yellow", "red", "cream", "green", "yellow", "red", "cream"]
+    for i, bx in enumerate(np.linspace(0.10, 0.90, 7)):
+        by = float(y_edge + dip * math.sin(math.pi * bx) + 0.008 * math.sin(3.0 * math.pi * bx)) + 0.014
+        col = bulb_cols[i % len(bulb_cols)]
+        # Soft warm glow halo behind each bulb
+        draw_shape_at(p, "confetti_dot", bx, by, 0.020, rng, brush="chalk", color=col, opacity=0.28)
+        draw_shape_at(p, "confetti_dot", bx, by, 0.011, rng, brush="crayon", color=col, opacity=0.95)
+        if i % 2 == 0:
+            draw_shape_at(p, "sparkle4", bx + rng.uniform(-0.022, 0.022), by + 0.028,
+                          0.014, rng, brush="chalk", color="yellow")
+
+    # Clean English handwritten caption in the emptiest margin
+    text = c.text or "warm winter"
+    tx, ty = c.find_open_spot(0.48, 0.11, y_range=(0.16, 0.92), x_range=(0.16, 0.84), w_subj=26.0)
+    col_t = "cream" if c.lum_at(tx, ty, 0.09) < 0.52 else "red"
+    draw_text_crayon(p, text, tx, ty, c.font_key or "indie", int(p.u * 0.068), col_t, "chalk",
+                     rng, rot_deg=rng.uniform(-3.0, 3.0), dilate=1)
+    draw_shape_at(p, "asterisk_chalk", max(0.06, tx - 0.22), ty, 0.015, rng, brush="chalk", color="yellow")
+    draw_shape_at(p, "asterisk_chalk", min(0.94, tx + 0.22), ty, 0.015, rng, brush="chalk", color="yellow")
+
+
+def look_ribbon_bow(p: dk.Painter, c: PhotoContext, rng):
+    """14 ribbon_bow: Hand-drawn dry-crayon red & cream festive bows in clean margins +
+    delicate white chalk snowflakes/sparkles + editorial English greeting."""
+    # Place 2 airy hand-drawn dry-crayon bows in well-separated clean margins
+    for idx, (col_b, xr) in enumerate((("red", (0.08, 0.45)), ("cream", (0.55, 0.92)))):
+        bx, by = c.find_open_spot(0.16, 0.14, y_range=(0.08, 0.88), x_range=xr, w_subj=28.0)
+        if col_b == "cream" and c.lum_at(bx, by, 0.08) > 0.65:
+            col_b = "green"
+        draw_shape_at(p, "crayon_bow", bx, by, 0.058 if idx == 0 else 0.048, rng,
+                      brush="crayon", color=col_b, rot_deg=rng.uniform(-16, 16))
+        c.claimed.append((bx - 0.11, by - 0.10, bx + 0.11, by + 0.10))
+
+    text = c.text or "cozy december"
+    tx, ty = c.find_open_spot(0.48, 0.11, y_range=(0.10, 0.90), x_range=(0.16, 0.84), w_subj=28.0)
+    col_t = "cream" if c.lum_at(tx, ty, 0.09) < 0.52 else "red"
+    draw_text_crayon(p, text, tx, ty, c.font_key or "script", int(p.u * 0.074), col_t, "chalk",
+                     rng, rot_deg=rng.uniform(-3.5, 3.5), dilate=1)
+    for i in range(4):
+        sx, sy = c.find_open_spot(0.08, 0.08, y_range=(0.06, 0.92), x_range=(0.06, 0.94), w_subj=20.0)
+        kind = "sparkle4" if i % 2 == 0 else "snowflake_chalk"
+        col_s = "yellow" if i % 2 == 0 else "cream"
+        draw_shape_at(p, kind, sx, sy, rng.uniform(0.016, 0.025), rng, brush="chalk", color=col_s)
 
 
 def look_snow_doodle(p: dk.Painter, c: PhotoContext, rng):
@@ -1102,6 +1172,8 @@ LOOK_FNS = {
     "holly_frame": look_holly_frame,
     "santa_hat_pop": look_santa_hat_pop,
     "snow_doodle": look_snow_doodle,
+    "fairy_garland": look_fairy_garland,
+    "ribbon_bow": look_ribbon_bow,
 }
 
 
@@ -1118,13 +1190,19 @@ LOOK_FAMILY = {
     "santa_hat_pop": "hat_pop",
     "holly_frame": "corner_frame",
     "snow_doodle": "light_snow",
+    "fairy_garland": "top_garland",
+    "ribbon_bow": "bow_ribbon",
     "red_window": "felt_window",
     "felt_tree": "felt_window",
 }
 
+# Pose-specific looks (`gift_spiral`, `palm_gift`) require an outstretched palm (--anchor) and
+# are intentionally excluded from automatic `--batch` / `--look auto` selection so a floating
+# gift box is NEVER randomly slapped onto a portrait or bouquet!
 TRACK_A_LOOKS = (
-    "tree_star", "santa_sack", "lettering", "palm_gift", "confetti",
-    "gift_spiral", "santa_hat_pop", "holly_frame", "snow_doodle", "ribbon_tree",
+    "tree_star", "santa_sack", "lettering", "confetti",
+    "santa_hat_pop", "holly_frame", "snow_doodle", "fairy_garland",
+    "ribbon_bow", "ribbon_tree",
 )
 
 BATCH_CAPTIONS = {
@@ -1132,6 +1210,8 @@ BATCH_CAPTIONS = {
     "holly_frame": ("Merry Christmas", "Warm Wishes", "Holiday Cheer", "Festive Days"),
     "santa_hat_pop": ("merry & bright", "ho ho ho!", "cozy christmas", "joyful days"),
     "snow_doodle": ("let it snow", "winter glow", "hello winter", "december magic"),
+    "fairy_garland": ("warm winter", "silent night", "twinkle glow", "winter lights"),
+    "ribbon_bow": ("cozy december", "sweet winter", "wrapped in joy", "holiday cheer"),
 }
 
 
@@ -1150,7 +1230,7 @@ def score_look(c: PhotoContext, look: str) -> float:
     elif look == "gift_spiral":
         s = 8.6 if (has_face and c.is_solo and c.body_heads >= 4.0 and c.subj_w <= 0.58) else (4.0 if (has_face and c.body_heads >= 3.3 and c.subj_w <= 0.64) else 0.8)
     elif look == "santa_sack":
-        s = 9.0 if (has_face and side_open >= 0.28) else (6.5 if (has_face and side_open >= 0.18) else 2.2)
+        s = 8.6 if (has_face and is_true_full and side_open >= 0.30) else (6.0 if (has_face and side_open >= 0.24) else 1.8)
     elif look == "lettering":
         s = 9.2 if top_open >= 0.18 else (6.4 if top_open >= 0.12 else 3.2)
     elif look == "palm_gift":
@@ -1158,11 +1238,15 @@ def score_look(c: PhotoContext, look: str) -> float:
     elif look == "confetti":
         s = 9.5 if n_faces >= 2 else (7.6 if has_face else 6.8)
     elif look == "santa_hat_pop":
-        s = 8.4 if (has_face and not c.is_full_body) else (6.6 if has_face else 5.2)
+        s = 8.6 if (has_face and top_open >= 0.14) else (6.8 if has_face else 4.2)
+    elif look == "fairy_garland":
+        s = 8.8 if top_open >= 0.14 else (7.4 if has_face else 7.6)
+    elif look == "ribbon_bow":
+        s = 8.5 if (not is_true_full) else 7.0
     elif look == "holly_frame":
-        s = 8.8 if not has_face else (6.2 if top_open >= 0.12 else 5.2)
+        s = 8.8 if not has_face else (6.6 if top_open >= 0.12 else 5.6)
     elif look == "snow_doodle":
-        s = 8.6 if not has_face else (6.4 if c.lum_at(0.5, 0.5, 0.35) < 0.48 else 5.6)
+        s = 8.6 if not has_face else (7.2 if c.lum_at(0.5, 0.5, 0.35) < 0.48 else 6.0)
     elif look == "red_window":
         s = 7.4 if has_face else 4.0
     elif look == "felt_tree":

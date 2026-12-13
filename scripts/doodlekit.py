@@ -38,35 +38,35 @@ FONTS = {
     "cn": "ZCOOLKuaiLe-Regular.ttf",              # playful Chinese hand (only if explicitly requested)
 }
 
-# Classic vivid Christmas pop palette extracted from references/01..09-*.png
+# Warm matte Christmas dry-crayon & illustrated sticker palette (matching references/01..09-*.png)
 PALETTE = {
-    "red": "#E62320",
-    "red_dark": "#C91C1B",
-    "red_light": "#F24438",
-    "green": "#18BE3E",
-    "green_dark": "#109434",
-    "green_light": "#56D448",
-    "yellow": "#F8E324",
-    "gold": "#E6BE3E",
-    "white": "#FBFBF8",
-    "cream": "#FFF7E6",
-    "blue": "#1F6BF2",
-    "cyan": "#3ED5D0",
-    "pink": "#F062A2",
-    "lavender": "#8F6FE8",
-    "brown": "#C57C44",
+    "red": "#DC3232",
+    "red_dark": "#B82424",
+    "red_light": "#EC554D",
+    "green": "#28B44B",
+    "green_dark": "#1B8A3A",
+    "green_light": "#5EC959",
+    "yellow": "#F5DF44",
+    "gold": "#E6BE46",
+    "white": "#F9F8F3",
+    "cream": "#FFF6E5",
+    "blue": "#367BE5",
+    "cyan": "#4BCAC7",
+    "pink": "#EE6FA8",
+    "lavender": "#967CE3",
+    "brown": "#C47D48",
     "brown_dark": "#7B4A27",
-    "orange": "#F26328",
-    "ink": "#22201E",
+    "orange": "#EC6C35",
+    "ink": "#262320",
 }
 
 BRUSH_W = {
-    "crayon": 0.0068,
-    "chalk": 0.0056,
-    "marker": 0.0064,
-    "flat": 0.0036,
-    "sketch": 0.0044,
-    "fluffy": 0.0042,
+    "crayon": 0.0078,
+    "chalk": 0.0058,
+    "marker": 0.0066,
+    "flat": 0.0038,
+    "sketch": 0.0046,
+    "fluffy": 0.0046,
 }
 
 _font_cache: dict = {}
@@ -520,16 +520,31 @@ def sh_bauble_pop(g: Geo, rng, **_):
 
 
 def sh_santa_hat_pop(g: Geo, rng, flip=False, **_):
-    """06 / santa_hat_pop: bold dry-red Santa hat with fluffy white cuff & pom-pom."""
+    """06 / santa_hat_pop: soft dry-crayon red Santa hat with woolly cream cuff & pom-pom."""
     s = -1.0 if flip else 1.0
-    crown = catmull([(-0.76 * s, 0.42), (-0.34 * s, -0.56), (0.28 * s, -0.84),
-                     (0.84 * s, -0.26), (0.58 * s, -0.02), (0.76 * s, 0.42)], closed=True)
+    crown = catmull([(-0.74 * s, 0.42), (-0.36 * s, -0.44), (0.18 * s, -0.78),
+                     (0.76 * s, -0.34), (0.56 * s, -0.02), (0.72 * s, 0.42)], closed=True)
     g.fill(crown, color="red", brush="crayon", separate=True)
-    # Fluffy white cuff
-    cuff = catmull([(-0.88, 0.34), (0.88, 0.34), (0.92, 0.68), (-0.92, 0.68)], closed=True)
-    g.fill(cuff, color="white", brush="fluffy", separate=True)
-    # Pom-pom at drooping tip
-    g.dot(0.82 * s, -0.14, 0.24, color="white", brush="fluffy", separate=True)
+    # Soft darker fold crease for hand-illustrated depth
+    g.path(catmull([(-0.18 * s, 0.30), (0.12 * s, -0.20), (0.52 * s, -0.22)], n=10),
+           color="red_dark", brush="crayon", width=0.8)
+    # Woolly cream cuff
+    cuff = catmull([(-0.84, 0.34), (0.0, 0.28), (0.84, 0.34),
+                    (0.88, 0.64), (0.0, 0.60), (-0.88, 0.64)], closed=True)
+    g.fill(cuff, color="cream", brush="fluffy", separate=True)
+    # Fluffy pom-pom at drooping tip
+    g.dot(0.78 * s, -0.18, 0.22, color="cream", brush="fluffy", separate=True)
+
+
+def sh_crayon_bow(g: Geo, rng, **_):
+    """ribbon_bow: hand-drawn dry-crayon festive bow with airy loops & trailing tails."""
+    left_loop = catmull([(0.0, -0.04), (-0.52, -0.58), (-0.90, -0.24), (-0.72, 0.22), (-0.12, 0.04)], closed=True, n=12)
+    right_loop = catmull([(0.0, -0.04), (0.52, -0.58), (0.90, -0.24), (0.72, 0.22), (0.12, 0.04)], closed=True, n=12)
+    g.path(left_loop, brush="crayon", width=1.18)
+    g.path(right_loop, brush="crayon", width=1.18)
+    g.path(catmull([(-0.08, 0.06), (-0.34, 0.46), (-0.58, 0.88)], n=10), brush="crayon", width=1.12)
+    g.path(catmull([(0.08, 0.06), (0.34, 0.48), (0.52, 0.90)], n=10), brush="crayon", width=1.12)
+    g.dot(0.0, 0.0, 0.14, brush="crayon", separate=True)
 
 
 def sh_holly_cluster(g: Geo, rng, **_):
@@ -558,6 +573,7 @@ SHAPES = {
     "pop_gift_red": sh_pop_gift_red,
     "gingerbread": sh_gingerbread,
     "snowman_pop": sh_snowman_pop,
+    "crayon_bow": sh_crayon_bow,
     "candy_cane_pop": sh_candy_cane_pop,
     "gold_bell": sh_gold_bell,
     "stocking_pop": sh_stocking_pop,
@@ -679,36 +695,39 @@ def stylize(core: np.ndarray, brush: str, t: float, rng):
     """Convert coverage mask [0,1] into textured dry-crayon / chalk / flat alpha. No fake neon glow."""
     core = np.clip(core, 0, 1).astype(np.float32)
     if brush == "crayon":
-        # Dry oil-pastel / wax crayon: crisp saturated body + slight dry-paper micro-tooth at edges
-        g_fine = _grain(core.shape, rng, 0.8)
-        g_coarse = _grain(core.shape, rng, 2.2)
-        soft = cv2.GaussianBlur(core, (0, 0), max(0.55, t * 0.14))
-        ragged = np.clip((soft - 0.44 + 0.34 * (g_coarse - 0.5)) * 3.0 + 0.5, 0, 1)
-        # Subtle dry skips inside stroke so it feels hand-drawn without looking washed out
-        tooth = np.clip(0.76 + 0.34 * (g_fine - 0.25), 0.62, 1.0)
-        alpha = np.clip(ragged * tooth, 0, 1) * 0.96
+        # Rich dry oil-pastel / wax crayon: organic toothy edge + subtle dry paper texture
+        g_fine = _grain(core.shape, rng, 0.85)
+        g_coarse = _grain(core.shape, rng, 2.4)
+        soft = cv2.GaussianBlur(core, (0, 0), max(0.75, t * 0.18))
+        ragged = np.clip((soft - 0.43 + 0.42 * (g_coarse - 0.5)) * 2.7 + 0.5, 0, 1)
+        tooth = np.clip(0.72 + 0.38 * (g_fine - 0.22), 0.58, 1.0)
+        alpha = np.clip(ragged * tooth, 0, 1) * 0.94
         return alpha
     if brush == "chalk":
         # Powdery matte white/pastel dry chalk (02 notes/snowflake, 05 !!, 07 doodle)
         g_fine = _grain(core.shape, rng, 0.7)
         g_med = _grain(core.shape, rng, 1.8)
-        soft = cv2.GaussianBlur(core, (0, 0), max(0.7, t * 0.18))
-        ragged = np.clip((soft - 0.42 + 0.42 * (g_med - 0.5)) * 2.8 + 0.5, 0, 1)
-        dust = np.clip(0.70 + 0.45 * (g_fine - 0.2), 0.55, 1.0)
-        alpha = np.clip(ragged * dust, 0, 1) * 0.95
+        soft = cv2.GaussianBlur(core, (0, 0), max(0.75, t * 0.20))
+        ragged = np.clip((soft - 0.42 + 0.44 * (g_med - 0.5)) * 2.7 + 0.5, 0, 1)
+        dust = np.clip(0.68 + 0.46 * (g_fine - 0.2), 0.52, 1.0)
+        alpha = np.clip(ragged * dust, 0, 1) * 0.94
         return alpha
     if brush == "marker":
-        # Bold matte gouache/marker (01/03/04 vivid confetti dots, 09 sparkles)
-        g = _grain(core.shape, rng, 1.6)
-        soft = cv2.GaussianBlur(core, (0, 0), 0.5)
-        edge = np.clip((soft - 0.46 + 0.18 * (g - 0.5)) * 3.8 + 0.5, 0, 1)
-        return np.clip(edge, 0, 1) * 0.98
+        # Matte gouache / dry-pastel dab (hand-dabbed confetti dots & sparkles, never sharp MS-Paint circles!)
+        g_edge = _grain(core.shape, rng, 2.2)
+        g_tex = _grain(core.shape, rng, 1.0)
+        soft = cv2.GaussianBlur(core, (0, 0), max(0.75, t * 0.16))
+        edge = np.clip((soft - 0.45 + 0.32 * (g_edge - 0.5)) * 3.0 + 0.5, 0, 1)
+        tex = np.clip(0.84 + 0.22 * (g_tex - 0.35), 0.74, 1.0)
+        return np.clip(edge * tex, 0, 1) * 0.95
     if brush == "flat":
-        # Crisp flat illustrated sticker cutout (03 green gift, 07 red gift, 08 sack toys)
-        g = _grain(core.shape, rng, 1.4)
-        soft = cv2.GaussianBlur(core, (0, 0), 0.4)
-        edge = np.clip((soft - 0.48 + 0.10 * (g - 0.5)) * 4.5 + 0.5, 0, 1)
-        return np.clip(edge, 0, 1) * 0.99
+        # Warm matte hand-cut illustrated sticker (gentle paper grain so it blends naturally onto film photos)
+        g_edge = _grain(core.shape, rng, 1.8)
+        g_tex = _grain(core.shape, rng, 1.1)
+        soft = cv2.GaussianBlur(core, (0, 0), 0.55)
+        edge = np.clip((soft - 0.47 + 0.18 * (g_edge - 0.5)) * 3.8 + 0.5, 0, 1)
+        tex = np.clip(0.88 + 0.16 * (g_tex - 0.35), 0.80, 1.0)
+        return np.clip(edge * tex, 0, 1) * 0.96
     if brush == "sketch":
         g = _grain(core.shape, rng, 0.9)
         return np.clip(core * (0.82 + 0.25 * g), 0, 1) * 0.94

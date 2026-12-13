@@ -64,22 +64,24 @@ description: "Code-First Hybrid 圣诞涂鸦写真 Skill：常规涂鸦 100% 走
 
 ---
 
-## 第二步：12 套稳定模板与构图选款
+## 第二步：14 套稳定模板与构图选款
 
 | # | `--look` 参数 | 对应参考 | 轨道 | 视觉内容与稳定技术 | 最适合的照片 |
 | --- | --- | --- | --- | --- | --- |
 | 01 | `tree_star` | [01 树顶星](references/01-tree-star.png) | Track A | 四层斜扫干蜡笔绿松枝锥形轮廓（`u2netp` 人物遮挡）+ 连续 3D 细红 S 丝带 + 头顶连笔黄星 + 边缘彩点 | **单人全身/大半身站姿** |
-| 02 | `red_window` | [02 红色圆窗](references/02-red-window.png) | **Track W** | **高机位俯视 14mm 鱼眼底片** + 实拍透明红毛毡 `assets/round-felt.png` + 孔内白粉笔音符雪花 | 俏皮半身/全身、宠物仰望 |
-| 03 | `gift_spiral` | [03 掌心与绕线](references/03-gift-spiral.png) | Track A | 扁平绿礼盒（黄丝带红蝴蝶结）+ 紧贴身体轮廓的 3D 绿蜡笔绕线 + 大颗远近彩点 | **单人全身/半身站姿** |
-| 04 | `confetti` | [04 彩点](references/04-confetti.png) | Track A | 近中远三层红绿黄白蓝哑光彩点（近处裁边大点 + 远处被主体遮挡小点） | 蹲坐、合影、宠物、复杂背景 |
-| 05 | `felt_tree` | [05 绿色树形窗](references/05-felt-tree.png) | **Track W** | **高机位俯视 15mm 鱼眼底片** + 实拍透明绿毛毡 `assets/tree-felt.png` + 头侧干粉笔 `!!` | 俏皮单人、宠物仰望 |
+| 02 | `red_window` | [02 红色圆窗](references/02-red-window.png) | **Track W** | **80°–85° 纯地面垂直俯视鱼眼底片** + 实拍透明红毛毡 `assets/round-felt.png` + 孔内白粉笔音符雪花 | 俏皮半身/全身、宠物仰望 |
+| 03 | `gift_spiral` | [03 掌心与绕线](references/03-gift-spiral.png) | Track A（需 `--anchor`） | 仅用于**有明确伸掌托礼动作**的全身站姿：掌心绿礼盒 + 紧贴身体 3D 交叉绿蜡笔绕线 + 干蜡笔彩点 | **有伸手托物动作的站姿**（不自动套无伸手照） |
+| 04 | `confetti` | [04 彩点](references/04-confetti.png) | Track A | 近中远三层红绿黄白蓝哑光干蜡笔彩点（近处裁边大点 + 远处被主体遮挡小点） | 蹲坐、合影、宠物、复杂背景 |
+| 05 | `felt_tree` | [05 绿色树形窗](references/05-felt-tree.png) | **Track W** | **80°–85° 纯地面垂直俯视鱼眼底片** + 实拍透明绿毛毡 `assets/tree-felt.png` + 头侧干粉笔 `!!` | 俏皮单人、宠物仰望 |
 | 06 | `lettering` | [06 手写贺词](references/06-lettering.png) | Track A | 粗红干蜡笔两行 `MERRY` / `CHRISTMAS` + 绿短线 + `I` 上迷你圣诞帽 + 头顶自然压字 | 上方有墙面、天空或地面留白 |
-| 07 | `palm_gift` | [07 递礼物](references/07-palm-gift.png) | Track A | 扁平红礼盒（`--variant stars` 星星款 / `--variant eyes` 大眼萌款）+ 脸侧青色涂鸦/黄星芒 | 半身/特写，有手部或一侧空位 |
-| 08 | `santa_sack` | [08 圣诞口袋](references/08-santa-sack.png) | Track A | 红色干蜡笔大口袋向留白侧展开，内装 8 件扁平圣诞玩具 + 轻雪点 | 人物偏一侧、左右有大留白 |
+| 07 | `palm_gift` | [07 递礼物](references/07-palm-gift.png) | Track A（需 `--anchor`） | 仅用于**明确伸手递物动作**：掌心红礼盒（`stars`/`eyes`）+ 脸侧青色涂鸦/黄星芒 | **明确伸手动作**（不自动套无伸手照） |
+| 08 | `santa_sack` | [08 圣诞口袋](references/08-santa-sack.png) | Track A | 圆润红干蜡笔大口袋从肩外侧向宽留白展开，内装 8 件哑光圣诞玩具 + 轻雪点 | 人物偏一侧、左右有大留白 |
 | 09 | `ribbon_tree` | [09 螺旋树](references/09-ribbon-tree.png) | Track A | 上窄下宽 3D 绿蜡笔锥形螺旋贴身环绕（`u2netp` 前后遮挡）+ 实心黄星 + 粉/青/紫星芒 | **单人全身/露腿站姿**、侧弯站姿 |
 | 10 | `holly_frame` | 扩展款 | Track A | 对角冬青叶红果干蜡笔角饰 + 红 L 线框 + 留白处手写 `Merry Christmas` | 单车/静物/宠物/对称构图 |
-| 11 | `santa_hat_pop` | 扩展款 | Track A | 干红毛绒圣诞帽自动贴合头顶 + 黄色星芒 + 干净留白处 `merry & bright` | 近景人像、双人合影、宠物正面 |
+| 11 | `santa_hat_pop` | 扩展款 | Track A | 哑光干红毛绒圣诞帽轻戴于发顶（不压眉）+ 星芒雪花 + `merry & bright` | 近景人像、双人合影、宠物正面 |
 | 12 | `snow_doodle` | 扩展款 | Track A | 白粉笔手绘雪花、星芒、少量红绿彩点 + `let it snow` 轻量点缀 | 花束、室内暗背景、轻量需求 |
+| 13 | `fairy_garland` | 扩展款 | Track A | 顶部白粉笔弧形彩灯串 + 红金绿奶白微光灯泡 + `warm winter` 手写短句 | 花束人像、室内/夜景、咖啡店、日常照 |
+| 14 | `ribbon_bow` | 扩展款 | Track A | 干蜡笔红/奶白手绘蝴蝶结 + 白粉笔雪花星芒 + `cozy december` 轻量手写体 | 花束、近景人像、甜美/静物照 |
 
 ---
 
