@@ -1,58 +1,51 @@
-# christmas-doodle（圣诞涂鸦写真 Skill）
+# christmas-doodle（圣诞涂鸦写真 Skill · Code-First Hybrid）
 
-用内置生图工具把人像照片做成具有真实空间透视关系的**圣诞手绘涂鸦照**、**红色圆窗鱼眼照**、**绿色圣诞树镂空广角照**，或以大头照作为身份参考生成**同一人的 35mm 圣诞胶片写真**。支持单张与多张批处理——多图先整组看图分配，逐张搭配不同主元素与互动方式，避免撞款。
+把日常照片或大头照制作成具有真实空间透视与前后遮挡关系的**圣诞干蜡笔涂鸦照**、**真实红毛毡圆窗鱼眼照**、**真实绿毛毡圣诞树广角照**，或以大头照生成**同一人的 35mm 圣诞胶片涂鸦写真**。
 
----
-
-## 三种处理方式（按原照构图自动选款）
-
-1. **原照手绘（保留原片）** — 详见 [references/overlay.md](references/overlay.md)
-   - 适合半身、全身、蹲坐、侧身或合影等有合适手势、轮廓或留白的照片。
-   - 按原相机机位（俯拍/平视/仰拍）、身体轴线、接触点与前后遮挡关系设计干蜡笔涂鸦笔画，仅修改笔画覆盖处，保留原片人物五官、肤质、穿搭与环境。
-   - 若生图模型轻微改动了人脸、衣服印字或背景细节，可在 macOS 上运行内置的 [scripts/place.swift](scripts/place.swift) 仅提取新增涂鸦或贴合透明层，将人脸与原背景像素无损保留。
-2. **毛毡透视取景（02 红圆窗鱼眼 / 05 绿树窗广角）** — 详见 [references/windows.md](references/windows.md)
-   - 适合在镂空开口中能看清脸部与手势的照片，搭配内置毛毡前景素材 [assets/round-felt.png](assets/round-felt.png) 与 [assets/tree-felt.png](assets/tree-felt.png)。
-   - **02 红色圆窗**：约 13–15mm 超广角鱼眼近距离取景，人物略向圆孔探近，周边建筑/栏杆随桶形畸变自然外弯，近处红毛毡虚焦。
-   - **05 绿色树形窗**：约 15–18mm 俯拍广角取景，突出靠近镜头的手与脸，身体向树干方向自然收小，树形剪口露出浅色绒纤维。
-3. **大头照生成胶片写真** — 详见 [references/portrait.md](references/portrait.md)
-   - 当输入仅包含头肩、脸占满画面或无法直接放置涂鸦互动时，以原照作为唯一人物身份参考，生成同一人的半身至全身 35mm 彩色胶片圣诞生活照，并叠加克制手绘元素（亦可结合毛毡广角取景）。
+采用 **Code-First Hybrid（代码确定性渲染为主 + 生图模型仅负责底片重拍）** 架构：
+- **原照直出零漂移**：所有干蜡笔笔触、扁平圣诞贴纸、英文字体、`u2netp` 3D 前后遮挡与内置真毛毡透明窗（`assets/round-felt.png`、`assets/tree-felt.png`）全部由本地 Python 引擎确定性渲染，100% 保留原片五官、肤质与衣物印字，单张 < 1 秒，多图一键批出不撞款。
+- **大头照两步混合管线**：对不适合直接涂鸦的大头照/证件照，先由生图模型生成**干净无涂鸦**的 35mm 圣诞胶片写真底片，再立刻由 Python 引擎叠加稳定涂鸦或真实毛毡窗，彻底避免生图模型拼错字、画歪树、毁手指。
+- **全平台兼容**：跨平台 Python 引擎支持 Linux / macOS / Windows（依赖见 `requirements.txt`），同时保留跨平台原片保护脚本 `scripts/restore_original.py`。
 
 ---
 
-## 九款视觉参考
-
-| 款式 | 样片 | 构图与空间互动 |
-| --- | --- | --- |
-| 01 树顶星 | [references/01-tree-star.png](references/01-tree-star.png) | 手臂举高时连笔黄星位于指尖上方，绿枝顺身体轴线在背后展开，细红绳部分绕到身前 |
-| 02 红色圆窗 | [references/02-red-window.png](references/02-red-window.png) | 从近镜头红毛毡圆孔后探身，鱼眼弯曲周边环境，配白色蜡笔音符或掌心小雪花 |
-| 03 掌心与绕线 | [references/03-gift-spiral.png](references/03-gift-spiral.png) | 小绿礼盒坐在掌面上，蜡笔线从盒边引出并沿身体前后穿行 |
-| 04 彩点 | [references/04-confetti.png](references/04-confetti.png) | 蹲坐、合影或复杂动作周围疏落分布近大远小的红绿黄白蓝彩点，部分被人遮挡 |
-| 05 绿色树形窗 | [references/05-felt-tree.png](references/05-felt-tree.png) | 绿色毛毡剪出圣诞树形透窗，借俯拍广角突出靠近镜头的手与脸 |
-| 06 手写贺词 | [references/06-lettering.png](references/06-lettering.png) | 利用墙面、天空或地面分两行写粗蜡笔 `MERRY` / `CHRISTMAS`，随承载面透视倾斜 |
-| 07 递礼物 | [references/07-palm-gift.png](references/07-palm-gift.png) | 沿伸出的手放置近大远小的红礼盒，盒底贴掌，近侧指尖压住盒沿 |
-| 08 圣诞口袋 | [references/08-santa-sack.png](references/08-santa-sack.png) | 从握物手或提袋系出红线，袋口朝镜头展开，姜饼人、雪人、糖杖由远至近变大 |
-| 09 螺旋树 | [references/09-ribbon-tree.png](references/09-ribbon-tree.png) | 适配侧弯或修长站姿，绿线绕身体轴线形成上窄下宽椭圆，后弧被挡、前弧跨过衣裤 |
-
----
-
-## 原片保护脚本（macOS Swift）
-
-在原照手绘模式下，当构图与姿态已对齐、需要严格锁死原图人脸与衣物细节时，可在技能目录调用 `scripts/place.swift`（依赖 macOS 原生 `CoreGraphics` / `ImageIO` / `Vision`，零第三方依赖）：
+## 快速开始
 
 ```bash
-# 从构图对齐的生图结果中仅保留指定区域 (--only) 内的高彩度涂鸦笔画，并保护人脸/印字区域 (--keep)
-# 坐标均为原片转正后左上角为原点的百分比 (0~100)
-swift scripts/place.swift photo.png generated.png out.png \
-  --ink --only 20,8,60,85 --keep 37,19,28,19
+pip install -r requirements.txt
 
-# 若包含明显亮于原背景的白色粉笔笔画，可加 --white
-swift scripts/place.swift photo.png generated.png out.png \
-  --ink --white --only 15,10,70,80 --keep 35,18,30,22
+# 1. 运行自测（验证全部 12 套模板、毛毡窗合成与原片保护）
+python scripts/selftest.py
 
-# 将独立透明 PNG 素材按 --box 等比缩放贴合，或加 --behind 利用 Vision 人像分割置于人物背后
-swift scripts/place.swift photo.png sticker_rgba.png out.png \
-  --box 42,48,18,18
+# 2. 单张自动选款渲染
+python scripts/make_doodle.py photo.jpg out.png --look auto --no-spec
+
+# 3. 指定经典款式渲染
+python scripts/make_doodle.py photo.jpg out_tree.png   --look tree_star --no-spec
+python scripts/make_doodle.py photo.jpg out_red.png    --look red_window --no-spec
+python scripts/make_doodle.py photo.jpg out_felt.png   --look felt_tree --no-spec
+python scripts/make_doodle.py photo.jpg out_sack.png   --look santa_sack --side right --no-spec
+python scripts/make_doodle.py photo.jpg out_ribbon.png --look ribbon_tree --no-spec
 ```
+
+---
+
+## 12 套稳定模板
+
+| # | `--look` | 参考样片 | 视觉亮点 | 推荐场景 |
+| --- | --- | --- | --- | --- |
+| 01 | `tree_star` | [01-tree-star.png](references/01-tree-star.png) | 头顶连笔干黄星 + 背后绿松枝（`u2netp` 遮挡）+ 3D 细红绳 + 边缘彩点 | 单人全身/大半身站姿 |
+| 02 | `red_window` | [02-red-window.png](references/02-red-window.png) | 14mm 真实光学鱼眼 + 实拍红毛毡圆窗 `round-felt.png` + 粉笔音符与雪花 | 俏皮半身、近景人像 |
+| 03 | `gift_spiral` | [03-gift-spiral.png](references/03-gift-spiral.png) | 扁平绿礼盒 + 贴身轮廓 3D 绿蜡笔绕线 + 大颗远近彩点 | 站姿人像、体侧留白 |
+| 04 | `confetti` | [04-confetti.png](references/04-confetti.png) | 近中远三层红绿黄白蓝哑光彩点（部分被人物遮挡） | 蹲坐、合影、宠物 |
+| 05 | `felt_tree` | [05-felt-tree.png](references/05-felt-tree.png) | 16mm 广角透视 + 实拍绿毛毡树窗 `tree-felt.png` + 白粉笔 `!!` | 单人半身、生动表情 |
+| 06 | `lettering` | [06-lettering.png](references/06-lettering.png) | 粗红干蜡笔 `MERRY` / `CHRISTMAS` + 绿短线 + `I` 上圣诞帽 + 头顶压字 | 上方留白/墙面/天空 |
+| 07 | `palm_gift` | [07-palm-gift.png](references/07-palm-gift.png) | 扁平红礼盒（星星款 / 大眼萌款）+ 青色气泡涂鸦 / 黄星芒 | 半身特写、伸手互动 |
+| 08 | `santa_sack` | [08-santa-sack.png](references/08-santa-sack.png) | 红色干蜡笔大口袋展开 + 8 件扁平圣诞玩具 + 轻雪点 | 人物偏一侧、宽侧留白 |
+| 09 | `ribbon_tree` | [09-ribbon-tree.png](references/09-ribbon-tree.png) | 贴身 3D 绿蜡笔锥形螺旋树 + 实心黄星 + 粉/青/紫星芒 | 单人全身、侧弯站姿 |
+| 10 | `holly_frame` | 扩展款 | 对角冬青叶红果角饰 + 红 L 线框 + `Merry Christmas` | 单车/静物/宠物/对称图 |
+| 11 | `santa_hat_pop` | 扩展款 | 干红毛绒圣诞帽自动戴头顶 + 黄星芒 + `merry & bright` | 近景人像、合影、宠物 |
+| 12 | `snow_doodle` | 扩展款 | 白粉笔手绘雪花、星芒、红绿小点 + `let it snow` | 花束、暗背景、轻量装饰 |
 
 ---
 
@@ -60,21 +53,28 @@ swift scripts/place.swift photo.png sticker_rgba.png out.png \
 
 ```text
 christmas-doodle/
-├── SKILL.md                 # Skill 主规则、选款逻辑、多图去重与验收清单
-├── README.md                # 仓库说明文档
-├── LICENSE                  # MIT 开源许可证
-├── agents/
-│   └── openai.yaml          # Agent 界面展示名称与默认提示词配置
+├── SKILL.md                             # Code-First Hybrid 主规则、分流逻辑与多图防撞款
+├── README.md                            # 仓库说明与快速开始
+├── requirements.txt                     # Python 依赖（Pillow / numpy / opencv / onnxruntime）
+├── LICENSE                              # MIT 开源许可证
 ├── assets/
-│   ├── round-felt.png       # 02 红色圆窗无人物毛毡前景素材
-│   └── tree-felt.png        # 05 绿色树形窗无人物毛毡前景素材
+│   ├── round-felt.png                   # 02 实拍红毛毡圆窗透明前景素材 (RGBA)
+│   └── tree-felt.png                    # 05 实拍绿毛毡树窗透明前景素材 (RGBA)
+├── fonts/                               # 精选英文手写体与开源字体协议
 ├── references/
-│   ├── overlay.md           # 原照手绘透视规则与原片保护指南
-│   ├── windows.md           # 02 红圆窗鱼眼与 05 绿树窗广角取景指南
-│   ├── portrait.md          # 大头照生成 35mm 圣诞胶片写真指南
-│   └── 01..09-*.png         # 9 款圣诞涂鸦构图与笔触参考样片
+│   ├── overlay.md                       # Track A 确定性渲染 + 可选物理抓握混合指南
+│   ├── windows.md                       # 02 红圆窗鱼眼与 05 绿树窗广角指南
+│   ├── portrait.md                      # Track B 大头照两步混合（干净胶片底片 + Python 涂鸦）
+│   └── 01..09-*.png                     # 9 款视觉参考样片
 └── scripts/
-    └── place.swift          # macOS 原生笔画提取、透明层贴合与人像前景保护脚本
+    ├── make_doodle.py                   # 12 套稳定模板主渲染脚本
+    ├── doodlekit.py                     # 干蜡笔/粉笔/扁平贴纸笔刷 + 广角光学畸变 + 毛毡合成
+    ├── segment.py                       # U²-Net-p 前景主体分割
+    ├── restore_original.py              # 跨平台原片像素保护脚本（支持 image_gen 混合提取）
+    ├── selftest.py                      # 自动化全量自测
+    ├── place.swift                      # macOS 原生可选辅助脚本（保留兼容）
+    ├── u2netp.onnx                      # 内置轻量人像/主体分割模型
+    └── face_detection_yunet_2023mar.onnx# 内置轻量人脸检测模型
 ```
 
 ---

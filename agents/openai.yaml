@@ -1,4 +1,0 @@
-interface:
-  display_name: "圣诞涂鸦写真"
-  short_description: "原照手绘、毛毡广角取景或大头照胶片写真，多图逐张搭配不同元素"
-  default_prompt: "用 $christmas-doodle 处理我上传的照片，让圣诞素材跟随人物透视，每张用不同元素，大头照做成本人的胶片写真。"

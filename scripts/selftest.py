@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Self-test for christmas-doodle: exercises all 12 looks, felt window composites,
+and cross-platform restore_original.py."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+
+import cv2
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import make_doodle as md
+
+
+def make_synthetic_photo(path: str, w=720, h=960):
+    img = np.zeros((h, w, 3), np.uint8)
+    # Warm gray elevator wall gradient with vertical seam lines (to verify fisheye curve!)
+    for y in range(h):
+        v = int(68 + 24 * (y / h))
+        img[y, :] = (v + 6, v + 2, v - 2)
+    for x in (w // 4, w // 2, 3 * w // 4):
+        cv2.line(img, (x, 0), (x, h), (45, 43, 40), 3)
+    # Stylized person silhouette (red sweater + dark jeans)
+    cx = w // 2
+    cv2.circle(img, (cx, int(h * 0.30)), int(w * 0.085), (218, 184, 162), -1)  # face
+    cv2.ellipse(img, (cx, int(h * 0.25)), (int(w * 0.095), int(w * 0.055)), 0, 180, 360, (165, 28, 32), -1)  # hat
+    cv2.rectangle(img, (cx - int(w * 0.14), int(h * 0.38)), (cx + int(w * 0.14), int(h * 0.62)), (185, 36, 32), -1)
+    cv2.rectangle(img, (cx - int(w * 0.11), int(h * 0.62)), (cx - int(w * 0.01), int(h * 0.90)), (28, 34, 52), -1)
+    cv2.rectangle(img, (cx + int(w * 0.01), int(h * 0.62)), (cx + int(w * 0.11), int(h * 0.90)), (28, 34, 52), -1)
+    Image.fromarray(img).save(path)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        photo = os.path.join(tmp, "person.png")
+        make_synthetic_photo(photo)
+        orig = np.asarray(Image.open(photo).convert("RGB"), np.float32)
+
+        for look in md.ALL_LOOKS:
+            out = os.path.join(tmp, f"{look}.png")
+            info = md.render(photo, out, look=look, no_spec=True)
+            assert os.path.exists(out), f"missing output for {look}"
+            res = np.asarray(Image.open(out).convert("RGB"), np.float32)
+            assert res.shape == orig.shape, f"shape mismatch for {look}: {res.shape} != {orig.shape}"
+            diff = float(np.abs(res - orig).mean())
+            assert diff > 0.3, f"look {look} barely changed the image (diff={diff:.3f})"
+            print(f"  OK  {look:<15} diff={diff:5.2f}  faces={info['faces']}")
+
+        # Test auto look
+        out_auto = os.path.join(tmp, "auto.png")
+        info_auto = md.render(photo, out_auto, look="auto", no_spec=True)
+        assert os.path.exists(out_auto)
+        print(f"  OK  {'auto':<15} picked={info_auto['look']}")
+
+        # Test cross-platform restore_original.py
+        fake_ai = orig.copy()
+        # Simulate slight color shift everywhere + bright red doodle in center-right
+        fake_ai = np.clip(fake_ai + 12.0, 0, 255)
+        fake_ai[200:260, 460:520] = (235, 30, 30)
+        ai_path = os.path.join(tmp, "ai_edit.png")
+        Image.fromarray(fake_ai.astype(np.uint8)).save(ai_path)
+        restored_path = os.path.join(tmp, "restored.png")
+        cmd = [sys.executable, os.path.join(HERE, "restore_original.py"), photo, ai_path, "-o", restored_path]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        assert r.returncode == 0, f"restore_original failed: {r.stderr}"
+        rest = np.asarray(Image.open(restored_path).convert("RGB"), np.float32)
+        bg_err = float(np.abs(rest[50:120, 50:120] - orig[50:120, 50:120]).mean())
+        assert bg_err < 1.0, f"restore_original did not protect background: {bg_err}"
+        print(f"  OK  restore_original  outside-mask error={bg_err:.2f}")
+
+    print("\nALL OK")
+
+
+if __name__ == "__main__":
+    main()

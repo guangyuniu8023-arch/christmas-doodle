@@ -1,0 +1,5 @@
+pillow>=9.0
+numpy>=1.22
+opencv-python-headless>=4.7
+scikit-image>=0.19
+onnxruntime>=1.15  # optional: faster subject mask (falls back to OpenCV DNN)
