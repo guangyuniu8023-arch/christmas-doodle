@@ -188,7 +188,8 @@ def estimate_subject_boxes(rgb: np.ndarray, faces: list[list[float]],
 
 
 class PhotoContext:
-    def __init__(self, rgb: np.ndarray, anchor=None, side="auto", variant=None, text=None, font_key=None):
+    def __init__(self, rgb: np.ndarray, anchor=None, side="auto", variant=None,
+                 text=None, font_key=None, felt_mode="composite"):
         self.rgb = rgb
         self.H, self.W = rgb.shape[:2]
         self.u = min(self.H, self.W)
@@ -203,6 +204,7 @@ class PhotoContext:
         self.variant = variant
         self.text = text
         self.font_key = font_key
+        self.felt_mode = felt_mode
         self.claimed: list[tuple[float, float, float, float]] = []
 
         # Busyness map (edges) for open-space placement
@@ -454,95 +456,170 @@ def scatter_pop_confetti(p: dk.Painter, c: PhotoContext, rng, count_fg: int = 6,
 # ----------------------------------------------------------------------------
 
 def look_tree_star(p: dk.Painter, c: PhotoContext, rng):
-    """01-tree-star.png: Scribbled yellow star above head/arms, green crayon pine boughs
-    behind body, continuous thin red 3D looping ribbon + yellow dots + edge confetti."""
+    """01-tree-star.png: Authentic conical hand-sketched Christmas tree behind the person
+    (diagonal fanning pine-bough scribbles in 4 layered triangular tiers), ONE continuous
+    sweeping 3D red crayon S-garland, small yellow ornament dots, scribbled yellow star
+    above the head, and bold edge confetti."""
     sx0, sy0, sx1, sy1 = c.primary
-    top_y = max(0.08, c.head_top)
-    bot_y = min(0.92, sy1 - 0.04 * c.subj_h)
-    cx_top = c.mask_centroid_at(min(0.85, top_y + 0.08))
-    cx_bot = c.mask_centroid_at(min(0.92, bot_y - 0.08))
+    # Apex sits neatly at head/neck level (never jutting up beside eyes like tall spikes!)
+    apex_y = (c.face[1] + 0.15 * c.face_h) if c.face else max(0.10, c.head_top + 0.03)
+    bot_y = min(0.90, sy1 - 0.05 * c.subj_h)
+    tree_h = max(0.28, bot_y - apex_y)
 
-    # 1. Layered green zigzag pine boughs BEHIND the person (classic 01 triangular silhouette)
+    # Track the body's natural tilt axis from head/shoulders down to thighs/knees
+    cx_top = c.face_cx if c.face else c.mask_centroid_at(min(0.85, apex_y + 0.10))
+    cx_bot = c.mask_centroid_at(min(0.90, bot_y - 0.08))
+
+    def spine_x(frac: float) -> float:
+        return cx_top + (cx_bot - cx_top) * frac
+
+    def tier_half_width(frac: float) -> float:
+        # Classic evergreen triangular silhouette wider than body at every tier
+        y_n = apex_y + frac * tree_h
+        band = c.mask_band(y_n)
+        body_hw = band[1] if band else c.subj_w * 0.30
+        cone_hw = 0.045 + (frac ** 0.92) * 0.30
+        # Add subtle tier stepping (boughs flare out at the bottom of each tier)
+        return min(0.39, max(cone_hw, body_hw + 0.04 + frac * 0.14))
+
+    # 1. Conical layered pine-bough scribbles BEHIND the person (diagonal fanning strokes!)
     g_tree = dk.Geo()
-    n_tiers = 4
-    t_crayon = dk.BRUSH_W["crayon"] * p.u * 1.08
-    for tier in range(n_tiers):
-        frac0 = 0.06 + tier * 0.21
-        frac1 = min(0.90, frac0 + 0.21)
-        y_a = top_y + frac0 * (bot_y - top_y)
-        y_b = top_y + frac1 * (bot_y - top_y)
-        cy_mid = 0.5 * (y_a + y_b)
-        tcx = cx_top + (cx_bot - cx_top) * (frac0 + 0.1)
-        band = c.mask_band(cy_mid)
-        body_hw = band[1] if band else c.subj_w * 0.32
-        hw = max(body_hw + 0.055 + tier * 0.038, 0.095 + tier * 0.060)
-        hw = min(hw, 0.36)
-        # Diagonal sweeping green zigzag strokes spanning left-to-right behind body
-        n_zig = 9 + tier * 4
-        xs = np.linspace(tcx - hw, tcx + hw, n_zig)
-        pts = []
-        for idx, xv in enumerate(xs):
-            yv = y_a if idx % 2 == 0 else y_b
-            yv += rng.uniform(-0.012, 0.012)
-            pts.append((xv * p.W, yv * p.H))
-        g_tree.path(pts, color="green", brush="crayon", width=1.10)
-        pts2 = [(pt[0] + rng.uniform(-4, 4), pt[1] + rng.uniform(-6, 6)) for pt in pts[1:-1]]
-        if len(pts2) >= 2:
-            g_tree.path(pts2, color="#25CA4A", brush="crayon", width=0.80)
+    t_crayon = dk.BRUSH_W["crayon"] * p.u * 0.95
+    tier_defs = [
+        # (f_start, f_end, n_sweeps, flare)
+        (0.04, 0.27, 7,  0.88),
+        (0.22, 0.50, 11, 0.96),
+        (0.45, 0.74, 15, 1.02),
+        (0.68, 0.98, 19, 1.08),
+    ]
+    bough_tips: list[tuple[float, float]] = []
+
+    for tier_idx, (f0, f1, n_sw, flare) in enumerate(tier_defs):
+        # Continuous loose diagonal sweeping scribble fanning DOWN-OUTWARD across this tier
+        # Left half sweeps from center-upper outward-down-left, right half sweeps outward-down-right
+        for side_s in (-1.0, 1.0):
+            pts = []
+            for k in range(n_sw):
+                u = k / max(1, n_sw - 1)
+                # Walk gradually down the tier while fanning outward toward the triangular tip
+                f_in = f0 + u * (f1 - f0) * 0.72
+                f_out = min(0.99, f0 + (0.28 + u * 0.72) * (f1 - f0) + 0.035)
+                hw_out = tier_half_width(f_out) * flare * (0.45 + 0.58 * u) * rng.uniform(0.90, 1.08)
+                hw_in = hw_out * rng.uniform(0.08, 0.28)
+                # Alternate inner spine -> outer drooping pine tip (slanted diagonal branch strokes!)
+                x_in = spine_x(f_in) + side_s * hw_in
+                y_in = apex_y + f_in * tree_h
+                x_out = spine_x(f_out) + side_s * hw_out
+                y_out = apex_y + f_out * tree_h + rng.uniform(0.008, 0.024)
+                pts.append((x_in * p.W, y_in * p.H))
+                pts.append((x_out * p.W, y_out * p.H))
+                if k in (n_sw // 2, n_sw - 1):
+                    bough_tips.append((x_out, y_out))
+            # Smooth slight curve so each bough stroke feels like swift natural marker/crayon sketching
+            g_tree.path(dk.catmull(pts, n=5), color="green", brush="crayon", width=1.02)
+
+        # Graceful drooping outer edge branch line defining each tier's classic Christmas-tree curve
+        f_mid = 0.5 * (f0 + f1)
+        hw_l = tier_half_width(f1) * flare
+        y_top = apex_y + f0 * tree_h
+        y_edge = apex_y + f1 * tree_h + 0.015
+        cx_t = spine_x(f0)
+        cx_e = spine_x(f1)
+        g_tree.path(dk.catmull([
+            ((cx_e - hw_l) * p.W, y_edge * p.H),
+            ((cx_t - hw_l * 0.48) * p.W, (0.5 * (y_top + y_edge) + 0.012) * p.H),
+            (cx_t * p.W, y_top * p.H),
+            ((cx_t + hw_l * 0.48) * p.W, (0.5 * (y_top + y_edge) + 0.012) * p.H),
+            ((cx_e + hw_l) * p.W, y_edge * p.H),
+        ], n=10), color="#1FC846", brush="crayon", width=0.88)
+
     p.draw_geo(g_tree, {"main": dk.hex2rgb("green")}, "crayon", t_crayon, rng,
-               size_px=c.subj_h * p.H, wob=1.0, occlude=c.mask)
+               size_px=tree_h * p.H, wob=0.95, occlude=c.mask)
 
-    # 2. Thin red crayon garland looping in 3D front/back across the tree & body
-    for k, frac in enumerate([0.36, 0.58, 0.78]):
-        ly = top_y + frac * (bot_y - top_y)
-        band = c.mask_band(ly)
-        rcx = band[0] if band else (cx_top + (cx_bot - cx_top) * frac)
-        body_hw = band[1] if band else c.subj_w * 0.32
-        rx = min(0.35, max(body_hw + 0.065 + k * 0.032, 0.13 + k * 0.065))
-        ry = max(0.026, rx * 0.22)
-        rot_r = math.radians(rng.uniform(-7, 7))
-        draw_3d_ring(p, rcx, ly, rx, ry, rot_r, "red", "crayon", 0.70, c.mask, rng)
+    # 2. ONE continuous flowing 3D red crayon S-garland weaving back-and-front down the tree!
+    # Build a smooth descending 3D helix sampled densely, split into back-half (occluded)
+    # and front-half (crossing cleanly over clothes) segments!
+    n_turns = 2.65
+    theta = np.linspace(0.15 * math.pi, (0.15 + 2.0 * n_turns) * math.pi, 320)
+    frac_arr = np.linspace(0.24, 0.92, len(theta))
+    # Depth z = sin(theta): > 0 is FRONT of person, <= 0 is BEHIND person
+    hx = np.zeros(len(theta))
+    hy = np.zeros(len(theta))
+    hz = np.sin(theta)
+    for i in range(len(theta)):
+        f = float(frac_arr[i])
+        hw = tier_half_width(f) * 1.03
+        ry = max(0.022, hw * 0.19)
+        hx[i] = (spine_x(f) + hw * math.cos(float(theta[i]))) * p.W
+        hy[i] = (apex_y + f * tree_h + ry * math.sin(float(theta[i]))) * p.H
 
-    # 3. Tiny bright yellow ornament dots along the green boughs (behind person edge)
-    for k in range(9):
-        frac = 0.18 + (k / 8.0) * 0.66
-        ly = top_y + frac * (bot_y - top_y)
-        tcx = cx_top + (cx_bot - cx_top) * frac
-        side = -1 if k % 2 == 0 else 1
-        ox = tcx + side * (0.08 + frac * 0.20) * rng.uniform(0.75, 1.05)
-        if 0.05 < ox < 0.95:
-            draw_shape_at(p, "confetti_dot", ox, ly, rng.uniform(0.008, 0.012), rng,
+    t_red = dk.BRUSH_W["crayon"] * p.u * 0.68
+
+    def draw_helix_runs(front: bool):
+        cond = (hz > 0.0) if front else (hz <= 0.0)
+        idx = np.where(cond)[0]
+        if len(idx) == 0:
+            return
+        splits = np.where(np.diff(idx) > 1)[0] + 1
+        runs = np.split(idx, splits)
+        g_r = dk.Geo()
+        for run in runs:
+            if len(run) < 2:
+                continue
+            # Slight overlap of 2 samples at transitions so front/back joins seamlessly
+            i0 = max(0, int(run[0]) - 2)
+            i1 = min(len(theta) - 1, int(run[-1]) + 2)
+            seg_pts = np.stack([hx[i0:i1 + 1], hy[i0:i1 + 1]], 1)
+            g_r.path(seg_pts, color="red", brush="crayon", width=1.05 if front else 0.92)
+        p.draw_geo(g_r, {"main": dk.hex2rgb("red")}, "crayon", t_red, rng,
+                   size_px=tree_h * p.H, wob=0.75, occlude=(None if front else c.mask))
+
+    draw_helix_runs(front=False)
+    draw_helix_runs(front=True)
+
+    # 3. Delicate small yellow ornament dots nestled at pine branch tips (behind person edge)
+    rng.shuffle(bough_tips)
+    for ox, oy in bough_tips[:10]:
+        if 0.05 < ox < 0.95 and 0.06 < oy < 0.94:
+            draw_shape_at(p, "confetti_dot", ox, oy, rng.uniform(0.0075, 0.0115), rng,
                           brush="marker", color="yellow", occlude=c.mask)
 
-    # 4. Scribbled multi-pass yellow star perched right above head / raised hands
+    # 4. Scribbled multi-pass yellow star perched cleanly right above head / raised hands
     if c.anchor:
         star_x, star_y = c.anchor
     else:
-        star_x = c.face_cx if c.face else cx_top
-        star_y = max(0.078, top_y - 0.048)
-    draw_shape_at(p, "scribble_star", star_x, star_y, 0.064, rng, brush="crayon",
+        star_x = cx_top
+        star_y = max(0.072, c.head_top - 0.048)
+    draw_shape_at(p, "scribble_star", star_x, star_y, 0.062, rng, brush="crayon",
                   color="yellow", rot_deg=rng.uniform(-10, 10))
 
-    # 5. Bold near-camera confetti dots around edges (never touching the yellow star!)
+    # 5. Bold near-camera matte confetti dots around clean frame corners (avoiding star & face)
     scatter_pop_confetti(p, c, rng, count_fg=5, count_mid=1, count_bg=0,
                          avoid_rect=(star_x - 0.11, star_y - 0.11, star_x + 0.11, star_y + 0.11))
 
 
 def look_red_window(p: dk.Painter, c: PhotoContext, rng):
     """02-red-window.png: Genuine 14mm optical fisheye warp + bundled real RGBA
-    assets/round-felt.png + crisp white chalk music note & snowflakes inside open space."""
-    # Center the subject's face & upper body inside the circular felt opening
-    target_cx = c.face_cx if c.face else c.subj_cx
-    target_cy = (c.face_cy + 0.06) if c.face else (c.primary[1] + 0.35 * c.subj_h)
-    comp, felt_a = dk.composite_felt_window(
-        p.img, "round-felt.png",
-        target_cx=target_cx, target_cy=target_cy,
-        hole_cx=0.494, hole_cy=0.495,
-        k1=0.28, zoom=1.08, tilt_y=0.0,
-    )
-    p.img = comp
+    assets/round-felt.png + crisp white chalk music note & snowflakes inside open space.
+    Supports --felt-mode:
+      composite   (default) optical 14mm fisheye warp + real round-felt.png + chalk accents
+      no_warp     composite real round-felt.png + chalk accents onto an already fisheye photo
+      accent_only photo already shot through red felt (e.g. from image_gen); add ONLY chalk accents
+    """
+    if c.felt_mode == "accent_only":
+        felt_a = dk.estimate_existing_felt_mask(p.img, "red")
+    else:
+        target_cx = c.face_cx if c.face else c.subj_cx
+        target_cy = (c.face_cy + 0.07) if c.face else (c.primary[1] + 0.35 * c.subj_h)
+        comp, felt_a = dk.composite_felt_window(
+            p.img, "round-felt.png",
+            target_cx=target_cx, target_cy=target_cy,
+            hole_cx=0.494, hole_cy=0.495,
+            k1=0.46, zoom=1.24, tilt_y=0.0,
+            apply_warp=(c.felt_mode != "no_warp"),
+        )
+        p.img = comp
 
-    # Re-detect face inside the warped/framed cutout so chalk accents NEVER cover face or felt!
     faces_w = detect_faces(p.img)
     hole_mask = (felt_a > 0.15).astype(np.float32)
 
@@ -554,12 +631,11 @@ def look_red_window(p: dk.Painter, c: PhotoContext, rng):
                 y0, y1 = max(0, int((cy - r_n) * p.H)), min(p.H, int((cy + r_n) * p.H))
                 if x1 <= x0 or y1 <= y0:
                     continue
-                felt_pen = float(hole_mask[y0:y1, x0:x1].mean()) * 80.0
+                felt_pen = float(hole_mask[y0:y1, x0:x1].mean()) * 90.0
                 face_pen = 0.0
                 for fx0, fy0, fx1, fy1 in faces_w:
                     if fx0 - r_n - 0.04 <= cx <= fx1 + r_n + 0.04 and fy0 - r_n - 0.04 <= cy <= fy1 + r_n + 0.04:
-                        face_pen += 50.0
-                # Prefer darker clean patches inside the hole for high white-chalk contrast
+                        face_pen += 60.0
                 patch = p.img[y0:y1, x0:x1]
                 lum = float((patch * np.array([0.299, 0.587, 0.114])).sum(2).mean())
                 cost = felt_pen + face_pen + lum * 2.0
@@ -567,13 +643,11 @@ def look_red_window(p: dk.Painter, c: PhotoContext, rng):
                     best_cost, best_pt = cost, (float(cx), float(cy))
         return best_pt
 
-    # White dry-chalk beamed music note on upper-right inside the circular hole
-    nx, ny = pick_inside_hole((0.58, 0.78), (0.28, 0.46), 0.042)
+    nx, ny = pick_inside_hole((0.56, 0.78), (0.28, 0.46), 0.042)
     draw_shape_at(p, "music_note", nx, ny, 0.036, rng, brush="chalk", color="white",
                   rot_deg=rng.uniform(-12, 10), occlude=felt_a)
 
-    # White chalk snowflakes & tiny snow dots on left side inside the hole
-    sx, sy = pick_inside_hole((0.20, 0.38), (0.36, 0.56), 0.040)
+    sx, sy = pick_inside_hole((0.20, 0.40), (0.36, 0.56), 0.040)
     draw_shape_at(p, "snowflake_chalk", sx, sy, 0.030, rng, brush="chalk", color="white", occlude=felt_a)
     draw_shape_at(p, "asterisk_chalk", sx - 0.055, sy - 0.052, 0.016, rng, brush="chalk", color="white", occlude=felt_a)
     draw_shape_at(p, "confetti_dot", sx - 0.050, sy + 0.025, 0.0085, rng, brush="chalk", color="white", occlude=felt_a)
@@ -626,45 +700,60 @@ def look_confetti(p: dk.Painter, c: PhotoContext, rng):
 
 
 def look_felt_tree(p: dk.Painter, c: PhotoContext, rng):
-    """05-felt-tree.png: Subtle 16mm top-down wide-angle perspective warp + bundled real
-    RGBA assets/tree-felt.png + crisp white chalk '!!' exclamation marks beside head."""
-    target_cx = c.face_cx if c.face else c.subj_cx
-    # Close-up faces sit slightly lower inside the wider second tier so eyebrows never clip
-    face_big = (c.face_h > 0.22) if c.face else False
-    target_cy = (c.face_cy + 0.01) if c.face else (c.primary[1] + 0.30 * c.subj_h)
-    hole_cy = 0.455 if face_big else 0.415
-    comp, felt_a = dk.composite_felt_window(
-        p.img, "tree-felt.png",
-        target_cx=target_cx, target_cy=target_cy,
-        hole_cx=0.510, hole_cy=hole_cy,
-        k1=0.18, zoom=1.02 if face_big else 1.06, tilt_y=0.09,
-    )
-    p.img = comp
+    """05-felt-tree.png: True 16mm top-down wide-angle perspective foreshortening + bundled
+    real RGBA assets/tree-felt.png + crisp white chalk '!!' beside head.
+    Supports --felt-mode: composite | no_warp | accent_only.
+    """
+    if c.felt_mode == "accent_only":
+        felt_a = dk.estimate_existing_felt_mask(p.img, "green")
+    else:
+        target_cx = c.face_cx if c.face else c.subj_cx
+        face_big = (c.face_h > 0.22) if c.face else False
+        target_cy = (c.face_cy + 0.02) if c.face else (c.primary[1] + 0.30 * c.subj_h)
+        hole_cy = 0.46 if face_big else 0.415
+        comp, felt_a = dk.composite_felt_window(
+            p.img, "tree-felt.png",
+            target_cx=target_cx, target_cy=target_cy,
+            hole_cx=0.510, hole_cy=hole_cy,
+            k1=0.32, zoom=(1.14 if face_big else 1.20), tilt_y=0.26,
+            apply_warp=(c.felt_mode != "no_warp"),
+        )
+        p.img = comp
 
     faces_w = detect_faces(p.img)
     hole_mask = (felt_a > 0.15).astype(np.float32)
 
-    # Search cleanly inside the open non-felt tree space beside the face for crisp '!!'
-    best_cost, best_pt = 1e9, (0.38, 0.42)
-    for cy in np.linspace(0.32, 0.56, 13):
-        for cx in np.linspace(0.24, 0.76, 15):
+    # Search strictly BESIDE the head (never on chin/neck/collar!) inside the open tree space
+    best_cost, best_pt = 1e9, (0.38, 0.40)
+    if faces_w:
+        fx0, fy0, fx1, fy1 = faces_w[0]
+        y_lo, y_hi = max(0.24, fy0 - 0.04), min(0.54, fy1 - 0.01)
+    else:
+        y_lo, y_hi = 0.30, 0.50
+    for cy in np.linspace(y_lo, y_hi, 11):
+        for cx in np.linspace(0.24, 0.76, 17):
             r = 0.040
             x0, x1 = max(0, int((cx - r) * p.W)), min(p.W, int((cx + r) * p.W))
             y0, y1 = max(0, int((cy - r) * p.H)), min(p.H, int((cy + r) * p.H))
             if x1 <= x0 or y1 <= y0:
                 continue
-            felt_pen = float(hole_mask[y0:y1, x0:x1].mean()) * 120.0
+            felt_pen = float(hole_mask[y0:y1, x0:x1].mean()) * 140.0
             face_pen = 0.0
             dist_face = 0.0
             for fx0, fy0, fx1, fy1 in faces_w:
-                if fx0 - 0.045 <= cx <= fx1 + 0.045 and fy0 - 0.045 <= cy <= fy1 + 0.045:
-                    face_pen += 80.0
+                if fx0 - 0.045 <= cx <= fx1 + 0.045 and fy0 - 0.05 <= cy <= fy1 + 0.08:
+                    face_pen += 120.0
                 dist_face = abs(cx - 0.5 * (fx0 + fx1)) + abs(cy - 0.5 * (fy0 + fy1))
             lum = float((p.img[y0:y1, x0:x1] * np.array([0.299, 0.587, 0.114])).sum(2).mean())
-            cost = felt_pen + face_pen + dist_face * 2.5 + lum * 1.5
+            cost = felt_pen + face_pen + dist_face * 2.5 + lum * 0.4
             if cost < best_cost:
                 best_cost, best_pt = cost, (float(cx), float(cy))
-    draw_shape_at(p, "excl2", best_pt[0], best_pt[1], 0.038, rng, brush="chalk", color="white",
+    # Auto-contrast: white chalk on dark/medium backgrounds, vivid red crayon on bright snow sky!
+    patch_l = float((p.img[max(0, int((best_pt[1] - 0.03) * p.H)):min(p.H, int((best_pt[1] + 0.03) * p.H)),
+                           max(0, int((best_pt[0] - 0.03) * p.W)):min(p.W, int((best_pt[0] + 0.03) * p.W))]
+                     * np.array([0.299, 0.587, 0.114])).sum(2).mean())
+    excl_col = "white" if patch_l < 0.72 else "red"
+    draw_shape_at(p, "excl2", best_pt[0], best_pt[1], 0.038, rng, brush="chalk", color=excl_col,
                   rot_deg=rng.uniform(-10, 6), occlude=felt_a)
 
 
@@ -1024,10 +1113,12 @@ def render(photo_path: str, out_path: str, look: str = "auto",
            text: str | None = None, font_key: str | None = None,
            anchor: tuple[float, float] | None = None,
            side: str = "auto", variant: str | None = None,
+           felt_mode: str = "composite",
            seed: int | None = None, spec_out: str | None = None,
            no_spec: bool = False) -> dict:
     rgb = load_rgb(photo_path)
-    c = PhotoContext(rgb, anchor=anchor, side=side, variant=variant, text=text, font_key=font_key)
+    c = PhotoContext(rgb, anchor=anchor, side=side, variant=variant,
+                     text=text, font_key=font_key, felt_mode=felt_mode)
     chosen = auto_look(c) if look == "auto" else look
     if chosen not in LOOK_FNS:
         raise ValueError(f"Unknown look '{chosen}'. Available: {', '.join(ALL_LOOKS)}")
@@ -1085,6 +1176,8 @@ def main():
     ap.add_argument("--side", default="auto", choices=["auto", "left", "right"],
                     help="Expand direction for santa_sack / palm_gift")
     ap.add_argument("--variant", default=None, help="Sub-variant (e.g. stars / eyes for palm_gift)")
+    ap.add_argument("--felt-mode", default="composite", choices=["composite", "no_warp", "accent_only"],
+                    help="For red_window/felt_tree: composite (local optics+felt), no_warp (felt onto pre-warped photo), accent_only (chalk accents onto image_gen felt photo)")
     ap.add_argument("--seed", type=int, default=None, help="Deterministic random seed")
     ap.add_argument("--spec", default=None, help="Load parameters from JSON spec file")
     ap.add_argument("--spec-out", default=None, help="Save spec JSON to custom path")
@@ -1115,7 +1208,7 @@ def main():
 
     info = render(
         args.photo, args.output, look=look, text=text, font_key=font_key,
-        anchor=anchor, side=side, variant=variant, seed=seed,
+        anchor=anchor, side=side, variant=variant, felt_mode=args.felt_mode, seed=seed,
         spec_out=args.spec_out, no_spec=args.no_spec,
     )
     print(f"OK  look={info['look']}  faces={info['faces']}  full_body={info['is_full_body']}  out={info['output']}")

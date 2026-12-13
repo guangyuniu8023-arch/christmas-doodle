@@ -17,12 +17,16 @@ description: "Code-First Hybrid 圣诞涂鸦写真 Skill：以本地 Python 确�
 
 然后逐张判定走 **Track A** 还是 **Track B**：
 
-### Track A — 适合直接涂鸦 / 毛毡取景的原照（默认主路径，零生图调用）
+### Track A — 适合直接涂鸦的原照（默认 Python 引擎，零生图漂移）
 - **适用条件**：半身照、全身照、蹲坐、侧身、合影、宠物、穿搭、花束/静物等本身构图自然的生活照。
-- **执行方式**：直接调用本地 Python 引擎 `scripts/make_doodle.py`，**不调用生图模型**：
-  ```bash
-  python scripts/make_doodle.py <photo> <out.png> --look <look> --no-spec
-  ```
+- **执行方式**：
+  - **常规涂鸦款（`tree_star` / `gift_spiral` / `confetti` / `lettering` / `palm_gift` / `santa_sack` / `ribbon_tree` / `holly_frame` / `santa_hat_pop` / `snow_doodle`）**：100% 走本地 Python 脚本 `scripts/make_doodle.py`，**不调用生图模型**：
+    ```bash
+    python scripts/make_doodle.py <photo> <out.png> --look <look> --no-spec
+    ```
+  - **两款毛毡透视窗（`02 red_window` / `05 felt_tree`）—— 注重真实广角透视**：
+    - 当原照本身是**半身/全身中景**、背景有墙面/栏杆/树林可供弯曲时，直接跑 `make_doodle.py --look red_window`（内置 14mm 鱼眼桶形畸变 + `assets/round-felt.png`）或 `--look felt_tree`（内置 16mm 俯拍广角上宽下收透视 + `assets/tree-felt.png`），自动对齐开口并避脸加白粉笔点缀。
+    - 当原照是**平视紧贴特写**，或用户想做出**人物探身/近处手掌放大/建筑强烈外弯的真实 3D 广角重拍透视**时，走 **两步毛毡混合管线**（详见 [references/windows.md](references/windows.md)）：Step W1 由 `image_gen` 结合 `assets/round-felt.png` / `tree-felt.png` 拍出真实 14–16mm 3D 广角透视（**严禁生图画任何涂鸦/文字**），Step W2 立刻运行 `make_doodle.py --felt-mode accent_only` 叠加稳定干净的白粉笔音符/雪花/`!!`！
 - **精准落点（可选）**：当画面有明确伸出的手掌、包带或举高的指尖，需要把 `gift_spiral` / `palm_gift` / `santa_sack` / `tree_star` 严丝合缝贴到具体位置时，先输出 10% 网格定位，再传 `--anchor x,y`：
   ```bash
   python scripts/make_doodle.py <photo> /tmp/unused.png --grid /tmp/grid.png
@@ -93,6 +97,10 @@ python scripts/make_doodle.py photo.jpg out.png --look santa_sack --side right -
 # 自定义英文文案与字体（bold / tall / kid / coming / indie / caps / script）
 python scripts/make_doodle.py photo.jpg out.png --look lettering --text "MERRY\nCHRISTMAS" --font bold --no-spec
 python scripts/make_doodle.py photo.jpg out.png --look holly_frame --text "Merry & Bright" --font tall --no-spec
+
+# 毛毡窗混合模式：composite（本地14-16mm光学畸变+实拍毛毡）| no_warp（给已拍好的广角图贴实拍毛毡）| accent_only（给生图已含毛毡的广角图仅加稳定白粉笔点缀）
+python scripts/make_doodle.py photo.jpg out_red.png --look red_window --felt-mode composite --no-spec
+python scripts/make_doodle.py /tmp/w1_felt.png out_felt.png --look felt_tree --felt-mode accent_only --no-spec
 
 # 跨平台原片保护（仅用于手动 image_gen 涂鸦后锁死人脸与原背景）
 python scripts/restore_original.py photo.jpg ai_edit.png -o out.png

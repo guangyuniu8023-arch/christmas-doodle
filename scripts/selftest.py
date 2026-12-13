@@ -52,6 +52,16 @@ def main():
             assert diff > 0.3, f"look {look} barely changed the image (diff={diff:.3f})"
             print(f"  OK  {look:<15} diff={diff:5.2f}  faces={info['faces']}")
 
+        # Test hybrid --felt-mode accent_only & no_warp
+        red_out = os.path.join(tmp, "red_window.png")
+        red_acc = os.path.join(tmp, "red_accent.png")
+        md.render(red_out, red_acc, look="red_window", felt_mode="accent_only", no_spec=True)
+        assert os.path.exists(red_acc)
+        felt_nw = os.path.join(tmp, "felt_nowarp.png")
+        md.render(photo, felt_nw, look="felt_tree", felt_mode="no_warp", no_spec=True)
+        assert os.path.exists(felt_nw)
+        print(f"  OK  felt_modes       accent_only & no_warp")
+
         # Test auto look
         out_auto = os.path.join(tmp, "auto.png")
         info_auto = md.render(photo, out_auto, look="auto", no_spec=True)
