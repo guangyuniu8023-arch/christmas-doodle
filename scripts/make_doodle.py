@@ -1192,8 +1192,8 @@ LOOK_FAMILY = {
     "snow_doodle": "light_snow",
     "fairy_garland": "top_garland",
     "ribbon_bow": "bow_ribbon",
-    "red_window": "felt_window",
-    "felt_tree": "felt_window",
+    "red_window": "felt_red",
+    "felt_tree": "felt_tree",
 }
 
 # Pose-specific looks (`gift_spiral`, `palm_gift`) require an outstretched palm (--anchor) and
@@ -1204,6 +1204,7 @@ TRACK_A_LOOKS = (
     "santa_hat_pop", "holly_frame", "snow_doodle", "fairy_garland",
     "ribbon_bow", "ribbon_tree",
 )
+AUTO_WITH_FELT_LOOKS = ("red_window", "felt_tree") + TRACK_A_LOOKS
 
 BATCH_CAPTIONS = {
     "lettering": ("MERRY\nCHRISTMAS", "HAPPY\nHOLIDAYS", "WINTER\nMAGIC"),
@@ -1248,9 +1249,9 @@ def score_look(c: PhotoContext, look: str) -> float:
     elif look == "snow_doodle":
         s = 8.6 if not has_face else (7.2 if c.lum_at(0.5, 0.5, 0.35) < 0.48 else 6.0)
     elif look == "red_window":
-        s = 7.4 if has_face else 4.0
+        s = 9.5 if (has_face and c.is_solo) else (8.8 if has_face else 7.8)
     elif look == "felt_tree":
-        s = 7.2 if (has_face and c.is_solo) else 3.5
+        s = 9.4 if (has_face and c.is_solo) else (8.6 if has_face else 7.6)
     return s
 
 
@@ -1259,7 +1260,7 @@ def auto_look(c: PhotoContext, exclude: set[str] | None = None,
     """Pick a well-matched look respecting `exclude` and hash-diversifying across top
     candidates so repeated single-photo `--look auto` calls don't collapse onto one look."""
     exclude = set(exclude or ())
-    pool = list(ALL_LOOKS if include_felt else TRACK_A_LOOKS)
+    pool = list(AUTO_WITH_FELT_LOOKS if include_felt else TRACK_A_LOOKS)
     cands = [lk for lk in pool if lk not in exclude] or pool
     scored = sorted(((score_look(c, lk), lk) for lk in cands), key=lambda x: x[0], reverse=True)
     # Keep top candidates within 2.4 pts of the best and deterministically pick via photo_key
@@ -1274,10 +1275,11 @@ def auto_look(c: PhotoContext, exclude: set[str] | None = None,
 def plan_batch_looks(contexts: list[PhotoContext], include_felt: bool = False) -> list[str]:
     """Globally assign 100% distinct looks with hard visual-family diversity caps:
     - At most ONE human-tree look (`tree_star` OR `ribbon_tree`) in any batch <= 7 photos
+    - When `include_felt=True`, prioritizes including BOTH `red_window` and `felt_tree` (1 each)
     - Zero repeated looks for batches up to len(pool)
     """
     n = len(contexts)
-    pool = list(ALL_LOOKS if include_felt else TRACK_A_LOOKS)
+    pool = list(AUTO_WITH_FELT_LOOKS if include_felt else TRACK_A_LOOKS)
     used_looks: set[str] = set()
     used_families: dict[str, int] = {}
     # Hard cap on human_tree family: max 1 for <=7 photos, max 2 for 8+ photos
@@ -1413,7 +1415,8 @@ def main():
     if args.batch:
         out_dir = args.out_dir or os.path.dirname(os.path.abspath(args.batch[0]))
         os.makedirs(out_dir, exist_ok=True)
-        ctxs = [PhotoContext(load_rgb(p), felt_mode=args.felt_mode) for p in args.batch]
+        eff_felt_mode = "fisheye" if (args.include_felt and args.felt_mode == "composite") else args.felt_mode
+        ctxs = [PhotoContext(load_rgb(p), felt_mode=eff_felt_mode) for p in args.batch]
         plan = plan_batch_looks(ctxs, include_felt=args.include_felt)
         cap_idx: dict[str, int] = {}
         for i, (src_p, c, lk) in enumerate(zip(args.batch, ctxs, plan)):
@@ -1427,7 +1430,7 @@ def main():
             var = ("eyes" if i % 2 == 0 else "stars") if lk == "palm_gift" else None
             info = render(
                 src_p, dst_p, look=lk, text=txt, variant=var,
-                felt_mode=args.felt_mode, no_spec=args.no_spec, _ctx=c,
+                felt_mode=eff_felt_mode, no_spec=args.no_spec, _ctx=c,
             )
             print(f"[{i + 1}/{len(args.batch)}] OK  look={info['look']:<14} family={LOOK_FAMILY.get(lk, lk):<12} out={info['output']}")
         return

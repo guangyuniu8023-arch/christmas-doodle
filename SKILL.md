@@ -85,17 +85,22 @@ description: "Code-First Hybrid 圣诞涂鸦写真 Skill：常规涂鸦 100% 走
 
 ---
 
-## 第三步：多图批量分配与硬性多样性防撞款规则（铁律）
+## 第三步：多图批量分配与硬性必出配额（铁律，严禁漏掉红/绿毛毡窗！）
 
-1. **人形圣诞树硬性封顶 + 零撞款（代码层与规划层双重锁死）**：
+1. **红/绿毛毡俯视鱼眼窗（Track W）硬性保底配额——多图批次绝对不能漏！**：
+   - `02 red_window`（红毛毡圆窗）和 `05 felt_tree`（绿毛毡树形窗）是本 Skill 最具辨识度的招牌款，**严禁偷懒把全部照片都扔进纯 Track A `--batch` 而一张毛毡窗都不出！**
+   - **强制配额**：
+     - **2–3 张照片**：**必须挑出 1 张**最合适的人像/宠物照走 **Track W**（`02 red_window` 或 `05 felt_tree`），其余走 Track A `--batch`；
+     - **4–5 张照片**：**必须挑出 2 张**最合适的人像/宠物照走 **Track W**——**1 张做 `02 red_window` + 1 张做 `05 felt_tree`**，其余 2–3 张走 Track A `--batch`！
+   - **标准执行流（以 5 张为例）**：
+     1. 先挑 2 张跑 **Track W**（Step W1 并行调用生图模型拍 2 张干净 80°–85° 纯地面俯视鱼眼底片 → 内部验脸验动作 → Step W2 跑 `make_doodle.py --look red_window/felt_tree --felt-mode fisheye --no-spec` 贴实拍红/绿毛毡与粉笔点缀）；
+     2. 剩余 3 张一条命令跑 `python scripts/make_doodle.py --batch p3 p4 p5 --out-dir DIR --no-spec`；
+     3. *(仅当当前宿主**确实没有生图工具**或用户明确要求禁止调用生图时，才把全部 4–5 张直接跑 `python scripts/make_doodle.py --batch p1 p2 p3 p4 p5 --out-dir DIR --include-felt --no-spec`，由 Python 本地光学鱼眼 + 实拍毛毡直接保底同时出齐 `red_window` 和 `felt_tree`！)*
+2. **人形圣诞树硬性封顶 + 零撞款（代码层与规划层双重锁死）**：
    - **严禁出现“5 张图里 2~3 张都是人形圣诞树”的单调输出！**
-   - 在任何 `<= 7` 张的批次中，**人形圣诞树视觉家族（`tree_star` + `ribbon_tree` 合并计数）硬性最多只能出现 1 张（`<= 1`）**（即使 5 张全是全身站姿单人照，也只能挑最合适的那 1 张做 `tree_star` 或 `ribbon_tree`！）。
-   - 同批每张照片必须落到**完全不同的款式与视觉家族**（`human_tree`、`gift_wrap`、`confetti`、`felt_window`、`typography`、`hand_gift`、`sack_toys`、`corner_frame`、`hat_pop`、`snow_light` 全面打散）。
-2. **多图 Track A 强制使用 `--batch`（或显式传互不重复的 `--look` / `--exclude`）**：
-   - 只要同批有 2 张及以上 Track A 照片，**优先一条命令直接跑 `python scripts/make_doodle.py --batch p1 p2 ... --out-dir DIR --no-spec`**，由内置全局规划器在代码层硬性保证 0 撞款、人形圣诞树 `<= 1`、每张英文文案互不重复；
-   - 适合俯视鱼眼的单人照/宠物照可主动安排 1–2 张走 **Track W**（`red_window`、`felt_tree`），用真 80°–85° 纯地面俯视鱼眼底片 + 实拍毛毡进一步拉满整组层次感；
-   - 其余照片天然错开给 `gift_spiral`、`lettering`、`santa_sack`、`palm_gift`、`holly_frame`、`santa_hat_pop`、`confetti`、`snow_doodle`。
-3. **默认全英文手写文案**（每张不同短句，如 `MERRY CHRISTMAS`、`merry & bright`、`let it snow`、`warm winter`、`cozy december` 等），除非用户明确要求中文。
+   - 在任何 `<= 7` 张的批次中，**人形圣诞树视觉家族（`tree_star` + `ribbon_tree` 合并计数）硬性最多只能出现 1 张（`<= 1`）**。
+   - 同批每张照片必须落到**完全不同的款式与视觉家族**（典型 5 图黄金组合：`red_window` + `felt_tree` + `tree_star` + `lettering` / `fairy_garland` / `ribbon_bow` / `santa_hat_pop` / `holly_frame` / `confetti` / `snow_doodle`）。
+3. **默认全英文手写文案**（每张不同短句，如 `MERRY CHRISTMAS`、`warm winter`、`cozy december`、`merry & bright`、`let it snow` 等），除非用户明确要求中文。
 4. **临时文件隔离**：所有 `/tmp/w1_*.png`、`/tmp/cd_base_*.png`、`/tmp/grid*.png` 放 `/tmp/`，最终仅交付按原顺序排列的完整成片。
 
 ---
@@ -103,8 +108,11 @@ description: "Code-First Hybrid 圣诞涂鸦写真 Skill：常规涂鸦 100% 走
 ## 常用 CLI 参数速查
 
 ```bash
-# Track A 多图防撞款批处理（强制推荐！自动保证 0 撞款、人形圣诞树 <= 1、文案不重复）
-python scripts/make_doodle.py --batch p1.jpg p2.jpg p3.jpg p4.jpg p5.jpg --out-dir out_dir --no-spec
+# Track A 多图防撞款批处理（配合 Track W 后处理剩余 Track A 照片；自动保证 0 撞款、人形圣诞树 <= 1）
+python scripts/make_doodle.py --batch p3.jpg p4.jpg p5.jpg --out-dir out_dir --no-spec
+
+# 纯 Python 无生图环境一键 5 图批处理（--include-felt 自动保底同时出齐 red_window + felt_tree + 3 款不同 Track A！）
+python scripts/make_doodle.py --batch p1.jpg p2.jpg p3.jpg p4.jpg p5.jpg --out-dir out_dir --include-felt --no-spec
 
 # Track A 单张原片无损涂鸦（100% 不改人物/动物五官与物品像素）
 python scripts/make_doodle.py photo.jpg out.png --look tree_star --no-spec
