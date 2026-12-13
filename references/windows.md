@@ -1,50 +1,50 @@
-# 02 和 05 · 从毛毡开口向内拍（真实透视双模式）
+# 02 和 05 · 从上往下俯视鱼眼毛毡窗（两步混合管线）
 
-`02 red_window`（红色圆窗鱼眼）与 `05 felt_tree`（绿色树形窗俯拍广角）的核心魅力在于**合理的 14–16mm 镜头透视感**，绝不能只是给一张平直贴脸照硬盖一个平面相框。
+`02 red_window`（红毛毡圆窗）与 `05 felt_tree`（绿毛毡圣诞树窗）的精髓是：**高机位从上往下俯视的 14–16mm 鱼眼镜头感，仿佛镜头紧贴剪好的毛毡开口往洞里看**——人物或宠物在下方抬头看向镜头，头肩与举起的手离镜头近而饱满，腰腿、鞋子和地面向下方强烈收小，周边建筑、桌面、栏杆随鱼眼桶形畸变自然外弯。
 
-内置实拍高分辨率透明毛毡素材 [round-felt.png](../assets/round-felt.png) 与 [tree-felt.png](../assets/tree-felt.png)，按原照构图提供两种稳定管线：
+> **重要**：纯 2D 像素变形无法把平视照片变成真正的「从上往下俯视 3D 视角」。因此这两款**默认强制走两步混合管线**（生图只做真实俯视鱼眼实拍 + 严苛五官/物品零变化验收；Python 负责 100% 稳定合成实拍透明毛毡与干粉笔点缀）。
 
 ---
 
-## 方式一：本地光学广角透视 + 实拍透明毛毡（`--felt-mode composite`）
+## 标准主路径（推荐）：Step W1 干净俯视鱼眼底片 + Step W2 实拍透明毛毡合成
 
-**适用**：原照本身是**半身至全身中景**（人物周围有一定环境、墙线、栏杆、树林或街景），且希望 100% 保留原片五官像素、零生图漂移。
+### Step W1 · 生图模型只拍干净的「高机位从上往下俯视 14mm 鱼眼照」
+- **只传用户原照作为唯一参考**（不传风格样片，防止串脸；也不让模型分心画毛毡和涂鸦）。
+- **严苛保真红线**：提示词必须明确锁死**人物五官/动物五官/毛色花纹/发型/帽子/眼镜/衣物印字 Logo/随身物品特征零变化**，绝不美颜、绝不换脸、绝不改字。
+- **可改写提示词模板（3:4 竖幅）**：
+  > 以输入照片为唯一人物/动物、穿搭、物品与场景参考。**严格保持原图人物（或动物）的真实五官轮廓、眼鼻嘴比例、表情神态、发型、毛色斑纹、眼镜配饰、衣物印字 Logo 与所有物品特征完全不变，严禁美颜、换脸或改动任何细节。**
+  >
+  > 将机位改为**从上往下高角度俯视的 14mm 超广角鱼眼镜头**拍摄同一瞬间：镜头举在主体斜上方近距离往下拍，主体站在下方抬头俏皮地看向镜头（可自然抬手靠近帽檐或朝镜头互动）。呈现强烈的真实 3D 俯视鱼眼透视——离镜头最近的头、帽子、肩部与手更大更突出，腰部、裤腿、鞋子和地面向下方明显收小退远，四周的墙柱、栏杆、桌椅或树枝随 14mm 鱼眼镜头呈明显桶形外弯。主体位于画面中央约 65%–75% 区域，四周保留自然环境呼吸感（方便后续套入毛毡开口）。真实 35mm 胶片生活快照质感与现场光影。**纯实拍照片：画面中严禁出现毛毡框、任何手绘涂鸦、雪花、音符、感叹号、贴纸或文字。**
+- 保存到 `/tmp/w1_fisheye_<i>.png`，**立刻对照原照放大逐项核对**：
+  1. 人物五官 / 动物五官 / 衣服印字与物品特征是否与原照完全一致（有任何偏移立刻重拍，绝不放行）；
+  2. 是否真正呈现「从上往下俯视、头大脚小、环境鱼眼弯曲」的 3D 空间透视。
 
-`scripts/make_doodle.py` 会自动完成：
-1. **14mm 强鱼眼桶形畸变（`red_window`）**：以圆孔中心为光轴，让周围立柱、墙缝、栏杆明显外弯，光轴中心的人物自然不拉伸。
-2. **16mm 俯拍广角上宽下收透视（`felt_tree`）**：放大并突出靠前的头肩与抬手动作，让腰腿自然向底部圣诞树干方向收小，同时自动约束映射范围杜绝底部像素拉丝。
-3. **自适应任意比例实拍毛毡合成**：外缘自动无缝延展，绝不裁切或复制镂空开口，并叠加毛毡厚度内阴影。
-4. **孔内避脸粉笔点缀**：自动在开口暗部或留白处绘制白/红干粉笔音符、雪花或 `!!`。
+### Step W2 · Python 稳定合成内置实拍透明毛毡 + 干粉笔点缀（`--felt-mode no_warp`）
+验收通过后，立刻运行本地脚本，将包内高分辨率实拍透明素材 [round-felt.png](../assets/round-felt.png) / [tree-felt.png](../assets/tree-felt.png)（带真实虚焦绒纤维与边缘内阴影）及避脸避手的干粉笔音符/雪花/`!!` 一次性合成成片：
 
 ```bash
-# 02 红色圆窗鱼眼（本地光学畸变 + 实拍 round-felt.png + 孔内白粉笔音符雪花）
-python scripts/make_doodle.py photo.jpg out_red.png --look red_window --felt-mode composite --no-spec
+# 02 红毛毡圆窗鱼眼（实拍透明红毛毡 + 孔内白粉笔音符雪花）
+python scripts/make_doodle.py /tmp/w1_fisheye_1.png out_red_window.png --look red_window --felt-mode no_warp --no-spec
 
-# 05 绿色树形窗广角（本地俯拍广角透视 + 实拍 tree-felt.png + 头侧粉笔 !!）
-python scripts/make_doodle.py photo.jpg out_tree.png --look felt_tree --felt-mode composite --no-spec
+# 05 绿毛毡树形窗广角（实拍透明绿毛毡 + 避脸避手干粉笔 !!）
+python scripts/make_doodle.py /tmp/w1_fisheye_2.png out_felt_tree.png --look felt_tree --felt-mode no_warp --no-spec
 ```
 
 ---
 
-## 方式二：Hybrid 真 3D 广角重拍 + Python 稳定素材收尾（推荐用于紧贴特写或需要人物探身/伸手穿窗）
+## 备选路径 B：Step W1 带实拍毛毡一同生成 + Step W2 仅补稳定干粉笔（`--felt-mode accent_only`）
 
-当原照是**平视紧贴近景/大头照**，或希望获得只有 3D 相机重拍才能产生的**人物向镜头探身、近处手掌明显放大、下身远去收小、周边建筑强烈桶形弯曲**时，拆成两步避免生图画崩粉笔涂鸦：
+当场景光照复杂、希望前景毛毡受现场光线影响或人物手部更贴近毛毡开口时：
+1. **Step W1**：第一位传用户原照，第二位传无人物毛毡素材 `assets/round-felt.png` 或 `assets/tree-felt.png`，要求从上往下高机位 14–16mm 俯视鱼眼透过虚焦毛毡开口往里看，**同样严苛锁死五官/动物/衣物印字/物品特征，并严禁生成任何粉笔涂鸦、音符、雪花、感叹号或文字**。
+2. **Step W2**：验收五官与透视完全达标后，运行 `--felt-mode accent_only` 由 Python 自动识别毛毡边界与人脸/手部，只在开口安全空白处叠加干净的白/红干粉笔点缀：
 
-### Step W1：生图模型只负责真实 14–16mm 镜头透视（严禁画任何涂鸦/符号/文字）
-- 第一输入放用户本人原片，第二输入放对应的无人物毛毡素材（`assets/round-felt.png` 或 `assets/tree-felt.png`）。
-- **红色圆窗鱼眼（无涂鸦底片）提示词**：
-  > 图一是唯一人物和场景依据，图二只参考红毛毡材质与圆形开口。像朋友把镜头紧贴红毛毡圆孔，用约 13–15mm 超广角鱼眼镜头近距离拍到同一瞬间。人物微微向镜头探近，眼睛靠近光轴保持五官自然，周边墙面/栏杆/建筑直线随桶形畸变明显外弯，人与环境共用同一广角透视。前景红毛毡虚焦且有真实绒纤维与边缘厚度，人物清晰。**画面中不要画任何手绘涂鸦、音符、雪花或文字。**
-- **绿色树形窗广角（无涂鸦底片）提示词**：
-  > 图一提供唯一人物、服装、动作和场景，图二只参考绿毛毡纤维与圣诞树剪口。镜头紧贴绿色毛毡，从树形开口微俯拍，约 15–18mm 广角透视：离镜头最近的手和脸更大更突出，肩膀、腰、腿向树干方向自然收小，背景两侧线条呈可见弧度。树尖在发顶上方，翠绿毛毡前景柔焦并露浅色切口绒毛，焦点在眼睛。**画面中不要画任何涂鸦、感叹号或文字。**
-- 将 Step W1 干净底片保存到 `/tmp/w1_felt.png` 并检查五官与透视是否自然。
-
-### Step W2：Python 稳定叠加白粉笔涂鸦（或给无毛毡广角底片贴真实毛毡）
 ```bash
-# 若 /tmp/w1_felt.png 已包含真实红/绿毛毡前景 -> 仅叠加稳定干净的孔内白粉笔音符/雪花或 !!
-python scripts/make_doodle.py /tmp/w1_felt.png out_red.png  --look red_window --felt-mode accent_only --no-spec
-python scripts/make_doodle.py /tmp/w1_felt.png out_tree.png --look felt_tree  --felt-mode accent_only --no-spec
-
-# 若 /tmp/w1_wide.png 是无毛毡的干净鱼眼/广角底片 -> 不重复畸变，直接贴真实透明毛毡 + 粉笔点缀
-python scripts/make_doodle.py /tmp/w1_wide.png out_red.png  --look red_window --felt-mode no_warp --no-spec
-python scripts/make_doodle.py /tmp/w1_wide.png out_tree.png --look felt_tree  --felt-mode no_warp --no-spec
+python scripts/make_doodle.py /tmp/w1_with_felt.png out_red.png  --look red_window --felt-mode accent_only --no-spec
+python scripts/make_doodle.py /tmp/w1_with_felt.png out_tree.png --look felt_tree  --felt-mode accent_only --no-spec
 ```
+
+---
+
+## 纯本地兜底（`--felt-mode composite`）
+
+仅当**原照本身已经是高机位俯拍**，或用户明确指令“禁止任何生图重拍、100% 保持原图像素不动”时，直接对原照运行 `--felt-mode composite`（本地 14–16mm 光学畸变 + 实拍透明毛毡 + 粉笔点缀）。

@@ -722,8 +722,10 @@ def look_felt_tree(p: dk.Painter, c: PhotoContext, rng):
 
     faces_w = detect_faces(p.img)
     hole_mask = (felt_a > 0.15).astype(np.float32)
+    # Segment subject inside the framed hole so '!!' never lands on a raised hand or shoulder
+    subj_w = c.mask if c.felt_mode in ("no_warp", "accent_only") else np.zeros((p.H, p.W), np.float32)
 
-    # Search strictly BESIDE the head (never on chin/neck/collar!) inside the open tree space
+    # Search strictly BESIDE the head (never on chin/neck/collar or raised hands!) inside open tree space
     best_cost, best_pt = 1e9, (0.38, 0.40)
     if faces_w:
         fx0, fy0, fx1, fy1 = faces_w[0]
@@ -738,6 +740,7 @@ def look_felt_tree(p: dk.Painter, c: PhotoContext, rng):
             if x1 <= x0 or y1 <= y0:
                 continue
             felt_pen = float(hole_mask[y0:y1, x0:x1].mean()) * 140.0
+            subj_pen = float(subj_w[y0:y1, x0:x1].mean()) * 45.0
             face_pen = 0.0
             dist_face = 0.0
             for fx0, fy0, fx1, fy1 in faces_w:
@@ -745,7 +748,7 @@ def look_felt_tree(p: dk.Painter, c: PhotoContext, rng):
                     face_pen += 120.0
                 dist_face = abs(cx - 0.5 * (fx0 + fx1)) + abs(cy - 0.5 * (fy0 + fy1))
             lum = float((p.img[y0:y1, x0:x1] * np.array([0.299, 0.587, 0.114])).sum(2).mean())
-            cost = felt_pen + face_pen + dist_face * 2.5 + lum * 0.4
+            cost = felt_pen + subj_pen + face_pen + dist_face * 2.5 + lum * 0.4
             if cost < best_cost:
                 best_cost, best_pt = cost, (float(cx), float(cy))
     # Auto-contrast: white chalk on dark/medium backgrounds, vivid red crayon on bright snow sky!
