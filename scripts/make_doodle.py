@@ -614,7 +614,9 @@ def look_red_window(p: dk.Painter, c: PhotoContext, rng):
         comp, felt_a = dk.composite_felt_window(
             p.img, "round-felt.png",
             target_cx=target_cx, target_cy=target_cy,
-            hole_cx=0.494, hole_cy=0.495,
+            head_top=c.head_top,
+            hole_cx=0.494, hole_cy=0.505,
+            safe_head_y=0.28,
             k1=0.46, zoom=1.24, tilt_y=0.0,
             apply_warp=(c.felt_mode != "no_warp"),
         )
@@ -710,11 +712,13 @@ def look_felt_tree(p: dk.Painter, c: PhotoContext, rng):
         target_cx = c.face_cx if c.face else c.subj_cx
         face_big = (c.face_h > 0.22) if c.face else False
         target_cy = (c.face_cy + 0.02) if c.face else (c.primary[1] + 0.30 * c.subj_h)
-        hole_cy = 0.46 if face_big else 0.415
+        hole_cy = 0.48 if face_big else 0.44
         comp, felt_a = dk.composite_felt_window(
             p.img, "tree-felt.png",
             target_cx=target_cx, target_cy=target_cy,
+            head_top=c.head_top,
             hole_cx=0.510, hole_cy=hole_cy,
+            safe_head_y=0.33,
             k1=0.32, zoom=(1.14 if face_big else 1.20), tilt_y=0.26,
             apply_warp=(c.felt_mode != "no_warp"),
         )

@@ -776,13 +776,15 @@ def warp_wide_angle(rgb: np.ndarray, cx: float, cy: float, k1: float = 0.42,
 
 def composite_felt_window(rgb: np.ndarray, felt_name: str,
                           target_cx: float = 0.50, target_cy: float = 0.44,
+                          head_top: float | None = None,
                           hole_cx: float = 0.50, hole_cy: float = 0.50,
+                          safe_head_y: float = 0.29,
                           k1: float = 0.42, zoom: float = 1.22,
                           tilt_y: float = 0.0,
                           apply_warp: bool = True) -> tuple[np.ndarray, np.ndarray]:
-    """Warp photo with real wide-angle/fisheye optics (unless apply_warp=False for pre-warped
-    image_gen base photos), re-frame cleanly around the subject, and composite the bundled
-    transparent RGBA felt cutout (`round-felt.png` or `tree-felt.png`) on top.
+    """Composite the bundled real RGBA felt cutout (`round-felt.png` or `tree-felt.png`) over
+    the photo, automatically shifting the photo down/centered within the opaque felt border so
+    the top ~1/3 felt NEVER clips the subject's head, hat, or raised hands.
 
     Returns (composited_rgb_float01, felt_alpha_float01).
     """
@@ -801,7 +803,6 @@ def composite_felt_window(rgb: np.ndarray, felt_name: str,
         need_w = int(round(fh * target_ar))
         pad_l = (need_w - fw) // 2
         pad_r = need_w - fw - pad_l
-        # Sample solid opaque left/right felt strips (never reflect the transparent cutout!)
         strip_l = felt_raw[:, :max(16, fw // 18), :]
         strip_r = felt_raw[:, -max(16, fw // 18):, :]
         left_fill = cv2.resize(strip_l, (max(1, pad_l), fh), interpolation=cv2.INTER_LINEAR)
@@ -811,7 +812,6 @@ def composite_felt_window(rgb: np.ndarray, felt_name: str,
         need_h = int(round(fw / target_ar))
         pad_t = (need_h - fh) // 2
         pad_b = need_h - fh - pad_t
-        # Use solid opaque top felt strip for top & bottom padding (never duplicate tree trunk!)
         top_solid = felt_raw[:max(20, fh // 10), :, :]
         top_fill = cv2.resize(top_solid, (fw, max(1, pad_t)), interpolation=cv2.INTER_LINEAR)
         bot_fill = cv2.resize(top_solid[::-1], (fw, max(1, pad_b)), interpolation=cv2.INTER_LINEAR)
@@ -822,16 +822,21 @@ def composite_felt_window(rgb: np.ndarray, felt_name: str,
     felt_rgb = felt_arr[..., :3]
     felt_a = np.clip(felt_arr[..., 3], 0.0, 1.0)
 
-    if apply_warp:
-        # 2. Gentle pan toward the hole center while keeping image edges strictly behind opaque felt
-        ys_h, xs_h = np.where(felt_a < 0.85)
-        min_hx = float(xs_h.min()) / W if len(xs_h) else 0.08
-        max_hx = float(xs_h.max()) / W if len(xs_h) else 0.92
-        min_hy = float(ys_h.min()) / H if len(ys_h) else 0.18
-        max_hy = float(ys_h.max()) / H if len(ys_h) else 0.86
+    # Measure exact opaque felt border margins so any pan keeps image edges strictly behind felt
+    ys_h, xs_h = np.where(felt_a < 0.85)
+    min_hx = float(xs_h.min()) / W if len(xs_h) else 0.08
+    max_hx = float(xs_h.max()) / W if len(xs_h) else 0.92
+    min_hy = float(ys_h.min()) / H if len(ys_h) else 0.19
+    max_hy = float(ys_h.max()) / H if len(ys_h) else 0.84
 
-        dx_n = float(np.clip(hole_cx - target_cx, -0.14, 0.14))
-        dy_n = float(np.clip(hole_cy - target_cy, -0.10, 0.10))
+    # Compute desired shift: ensure head_top sits BELOW the top ~1/3 felt obstruction (safe_head_y)
+    dx_n = float(np.clip(hole_cx - target_cx, -0.14, 0.14))
+    if head_top is not None and head_top < safe_head_y:
+        dy_n = safe_head_y - head_top
+    else:
+        dy_n = float(np.clip(hole_cy - target_cy, -0.10, 0.14))
+
+    if apply_warp:
         safe_margin_x = max(0.0, min_hx - 0.01) + max(0.0, (zoom - 1.0) * 0.25)
         safe_margin_r = max(0.0, (1.0 - max_hx) - 0.01) + max(0.0, (zoom - 1.0) * 0.25)
         safe_margin_t = max(0.0, min_hy - 0.01) + max(0.0, (zoom - 1.0) * 0.25)
@@ -841,12 +846,24 @@ def composite_felt_window(rgb: np.ndarray, felt_name: str,
 
         M = np.array([[1.0, 0.0, dx_n * W], [0.0, 1.0, dy_n * H]], np.float32)
         shifted = cv2.warpAffine(rgb, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-
-        # 3. Optical fisheye / top-down wide-angle perspective bounded strictly to visible hole
         warped = warp_wide_angle(shifted, hole_cx, hole_cy, k1=k1, zoom=zoom, tilt_y=tilt_y,
                                  valid_mask=(felt_a < 0.85))
     else:
-        warped = rgb.astype(np.float32)
+        # no_warp mode (for Step W1 already-fisheye base):
+        # Safely shift downward/centered strictly inside opaque felt margins so top 1/3 felt
+        # NEVER slices off the head, hat, or raised hands (zero visible seam inside cutout!)
+        safe_margin_l = max(0.0, min_hx - 0.008)
+        safe_margin_r = max(0.0, (1.0 - max_hx) - 0.008)
+        safe_margin_t = max(0.0, min_hy - 0.008)
+        safe_margin_b = max(0.0, (1.0 - max_hy) - 0.008)
+        dx_n = float(np.clip(dx_n, -safe_margin_r, safe_margin_l))
+        dy_n = float(np.clip(dy_n, -safe_margin_b, safe_margin_t))
+        if abs(dx_n) > 1e-3 or abs(dy_n) > 1e-3:
+            M = np.array([[1.0, 0.0, dx_n * W], [0.0, 1.0, dy_n * H]], np.float32)
+            warped = cv2.warpAffine(rgb.astype(np.float32), M, (W, H),
+                                    flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+        else:
+            warped = rgb.astype(np.float32)
 
     # Subtle realistic inner-edge depth shadow cast by the felt thickness onto the warped photo
     inner_shadow = cv2.GaussianBlur(felt_a, (0, 0), max(5.0, min(H, W) * 0.018))
