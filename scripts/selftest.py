@@ -68,6 +68,28 @@ def main():
         assert os.path.exists(out_auto)
         print(f"  OK  {'auto':<15} picked={info_auto['look']}")
 
+        # Test 5-photo full-body --batch diversity (0 repeats, human_tree family <= 1!)
+        batch_photos = []
+        for idx in range(5):
+            bp = os.path.join(tmp, f"fullbody_{idx}.png")
+            make_synthetic_photo(bp)
+            batch_photos.append(bp)
+        batch_dir = os.path.join(tmp, "batch_out")
+        cmd_b = [sys.executable, os.path.join(HERE, "make_doodle.py"),
+                 "--batch", *batch_photos, "--out-dir", batch_dir, "--no-spec"]
+        rb = subprocess.run(cmd_b, capture_output=True, text=True)
+        assert rb.returncode == 0, f"--batch failed: {rb.stderr}"
+        batch_looks = []
+        for line in rb.stdout.splitlines():
+            if "look=" in line:
+                lk = line.split("look=")[1].split()[0].strip(",)")
+                batch_looks.append(lk)
+        assert len(batch_looks) == 5, f"expected 5 batch outputs, got {batch_looks}"
+        assert len(set(batch_looks)) == 5, f"duplicate looks in 5-photo batch: {batch_looks}"
+        ht_count = sum(1 for lk in batch_looks if md.LOOK_FAMILY.get(lk) == "human_tree")
+        assert ht_count <= 1, f"too many human_tree looks ({ht_count}) in 5-photo batch: {batch_looks}"
+        print(f"  OK  {'batch(5)':<15} looks={batch_looks} human_tree_count={ht_count}")
+
         # Test cross-platform restore_original.py
         fake_ai = orig.copy()
         # Simulate slight color shift everywhere + bright red doodle in center-right

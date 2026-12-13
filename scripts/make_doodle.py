@@ -1105,21 +1105,132 @@ LOOK_FNS = {
 }
 
 
-def auto_look(c: PhotoContext) -> str:
-    """Choose the best matching christmas-doodle look from photo geometry."""
-    if len(c.faces) >= 2:
-        return "confetti"
-    if c.is_full_body:
-        if c.open_top >= 0.12:
-            return "tree_star"
-        return "ribbon_tree"
-    if c.face is not None:
-        if max(c.open_left, c.open_right) >= 0.34:
-            return "santa_sack"
-        if c.open_top >= 0.22:
-            return "lettering"
-        return "red_window"
-    return "snow_doodle"
+# Visual families to guarantee rich diversity across multi-photo batches
+# (`tree_star` and `ribbon_tree` are BOTH "human Christmas tree" silhouettes -> max 1 combined for <=7 photos!)
+LOOK_FAMILY = {
+    "tree_star": "human_tree",
+    "ribbon_tree": "human_tree",
+    "gift_spiral": "body_wrap",
+    "santa_sack": "big_sack",
+    "lettering": "bold_text",
+    "palm_gift": "gift_box",
+    "confetti": "pop_dots",
+    "santa_hat_pop": "hat_pop",
+    "holly_frame": "corner_frame",
+    "snow_doodle": "light_snow",
+    "red_window": "felt_window",
+    "felt_tree": "felt_window",
+}
+
+TRACK_A_LOOKS = (
+    "tree_star", "santa_sack", "lettering", "palm_gift", "confetti",
+    "gift_spiral", "santa_hat_pop", "holly_frame", "snow_doodle", "ribbon_tree",
+)
+
+BATCH_CAPTIONS = {
+    "lettering": ("MERRY\nCHRISTMAS", "HAPPY\nHOLIDAYS", "WINTER\nMAGIC"),
+    "holly_frame": ("Merry Christmas", "Warm Wishes", "Holiday Cheer", "Festive Days"),
+    "santa_hat_pop": ("merry & bright", "ho ho ho!", "cozy christmas", "joyful days"),
+    "snow_doodle": ("let it snow", "winter glow", "hello winter", "december magic"),
+}
+
+
+def score_look(c: PhotoContext, look: str) -> float:
+    """Score how naturally a given Track A look fits this photo's geometry."""
+    has_face = c.face is not None
+    n_faces = len(c.faces)
+    side_open = max(c.open_left, c.open_right)
+    top_open = c.open_top
+    s = 1.0
+    is_true_full = (c.is_full_body and c.body_heads >= 4.8 and c.subj_w <= 0.58)
+    if look == "tree_star":
+        s = 9.6 if (is_true_full and top_open >= 0.10) else (5.2 if (c.is_full_body and c.subj_w <= 0.62) else 0.5)
+    elif look == "ribbon_tree":
+        s = 9.0 if is_true_full else (4.6 if (c.is_full_body and c.subj_w <= 0.62) else 0.4)
+    elif look == "gift_spiral":
+        s = 8.6 if (has_face and c.is_solo and c.body_heads >= 4.0 and c.subj_w <= 0.58) else (4.0 if (has_face and c.body_heads >= 3.3 and c.subj_w <= 0.64) else 0.8)
+    elif look == "santa_sack":
+        s = 9.0 if (has_face and side_open >= 0.28) else (6.5 if (has_face and side_open >= 0.18) else 2.2)
+    elif look == "lettering":
+        s = 9.2 if top_open >= 0.18 else (6.4 if top_open >= 0.12 else 3.2)
+    elif look == "palm_gift":
+        s = 8.2 if (has_face and side_open >= 0.15) else (6.0 if has_face else 3.0)
+    elif look == "confetti":
+        s = 9.5 if n_faces >= 2 else (7.6 if has_face else 6.8)
+    elif look == "santa_hat_pop":
+        s = 8.4 if (has_face and not c.is_full_body) else (6.6 if has_face else 5.2)
+    elif look == "holly_frame":
+        s = 8.8 if not has_face else (6.2 if top_open >= 0.12 else 5.2)
+    elif look == "snow_doodle":
+        s = 8.6 if not has_face else (6.4 if c.lum_at(0.5, 0.5, 0.35) < 0.48 else 5.6)
+    elif look == "red_window":
+        s = 7.4 if has_face else 4.0
+    elif look == "felt_tree":
+        s = 7.2 if (has_face and c.is_solo) else 3.5
+    return s
+
+
+def auto_look(c: PhotoContext, exclude: set[str] | None = None,
+              photo_key: str = "", include_felt: bool = False) -> str:
+    """Pick a well-matched look respecting `exclude` and hash-diversifying across top
+    candidates so repeated single-photo `--look auto` calls don't collapse onto one look."""
+    exclude = set(exclude or ())
+    pool = list(ALL_LOOKS if include_felt else TRACK_A_LOOKS)
+    cands = [lk for lk in pool if lk not in exclude] or pool
+    scored = sorted(((score_look(c, lk), lk) for lk in cands), key=lambda x: x[0], reverse=True)
+    # Keep top candidates within 2.4 pts of the best and deterministically pick via photo_key
+    best_s = scored[0][0]
+    top = [lk for sc, lk in scored if sc >= best_s - 2.4]
+    if len(top) <= 1 or not photo_key:
+        return scored[0][1]
+    h = int.from_bytes(hashlib.sha256(photo_key.encode("utf-8")).digest()[:4], "little")
+    return top[h % len(top)]
+
+
+def plan_batch_looks(contexts: list[PhotoContext], include_felt: bool = False) -> list[str]:
+    """Globally assign 100% distinct looks with hard visual-family diversity caps:
+    - At most ONE human-tree look (`tree_star` OR `ribbon_tree`) in any batch <= 7 photos
+    - Zero repeated looks for batches up to len(pool)
+    """
+    n = len(contexts)
+    pool = list(ALL_LOOKS if include_felt else TRACK_A_LOOKS)
+    used_looks: set[str] = set()
+    used_families: dict[str, int] = {}
+    # Hard cap on human_tree family: max 1 for <=7 photos, max 2 for 8+ photos
+    human_tree_cap = 1 if n <= 7 else 2
+
+    assigned: list[str | None] = [None] * n
+    # Assign the most constrained / highest-affinity photos first (greedy global max-score)
+    remaining = set(range(n))
+    while remaining:
+        best_choice = None
+        best_val = -1e9
+        for idx in remaining:
+            c = contexts[idx]
+            for lk in pool:
+                if len(used_looks) < len(pool) and lk in used_looks:
+                    continue
+                fam = LOOK_FAMILY.get(lk, lk)
+                fam_cnt = used_families.get(fam, 0)
+                if fam == "human_tree" and fam_cnt >= human_tree_cap:
+                    continue
+                # Strongly penalize repeating any visual family when other families are available
+                val = score_look(c, lk) - fam_cnt * 6.0
+                if val > best_val:
+                    best_val = val
+                    best_choice = (idx, lk)
+        if best_choice is None:
+            # Fallback if n > pool size
+            idx = next(iter(remaining))
+            lk = pool[idx % len(pool)]
+        else:
+            idx, lk = best_choice
+        assigned[idx] = lk
+        used_looks.add(lk)
+        fam = LOOK_FAMILY.get(lk, lk)
+        used_families[fam] = used_families.get(fam, 0) + 1
+        remaining.remove(idx)
+    return [lk or "confetti" for lk in assigned]
 
 
 # ----------------------------------------------------------------------------
@@ -1132,11 +1243,20 @@ def render(photo_path: str, out_path: str, look: str = "auto",
            side: str = "auto", variant: str | None = None,
            felt_mode: str = "composite",
            seed: int | None = None, spec_out: str | None = None,
-           no_spec: bool = False) -> dict:
-    rgb = load_rgb(photo_path)
-    c = PhotoContext(rgb, anchor=anchor, side=side, variant=variant,
-                     text=text, font_key=font_key, felt_mode=felt_mode)
-    chosen = auto_look(c) if look == "auto" else look
+           no_spec: bool = False,
+           exclude: set[str] | None = None,
+           _ctx: PhotoContext | None = None) -> dict:
+    rgb = _ctx.rgb if _ctx is not None else load_rgb(photo_path)
+    c = _ctx if _ctx is not None else PhotoContext(
+        rgb, anchor=anchor, side=side, variant=variant,
+        text=text, font_key=font_key, felt_mode=felt_mode,
+    )
+    if _ctx is not None:
+        c.anchor, c.side, c.variant, c.text, c.font_key, c.felt_mode = (
+            anchor, side, variant, text, font_key, felt_mode
+        )
+        c.claimed = []
+    chosen = auto_look(c, exclude=exclude, photo_key=os.path.basename(photo_path)) if look == "auto" else look
     if chosen not in LOOK_FNS:
         raise ValueError(f"Unknown look '{chosen}'. Available: {', '.join(ALL_LOOKS)}")
     if seed is None:
@@ -1182,10 +1302,14 @@ def parse_anchor(s: str | None) -> tuple[float, float] | None:
 
 def main():
     ap = argparse.ArgumentParser(description="christmas-doodle deterministic Python renderer")
-    ap.add_argument("photo", help="Input photo path")
-    ap.add_argument("output", help="Output PNG/JPG path")
+    ap.add_argument("photo", nargs="?", help="Input photo path (omit when using --batch)")
+    ap.add_argument("output", nargs="?", help="Output PNG/JPG path (omit when using --batch)")
+    ap.add_argument("--batch", nargs="+", help="Render multiple photos in one shot with guaranteed zero-repeat diverse looks")
+    ap.add_argument("--out-dir", default=None, help="Output directory for --batch mode")
+    ap.add_argument("--include-felt", action="store_true", help="Allow local felt windows inside --batch auto planner")
     ap.add_argument("--look", default="auto", choices=["auto", *ALL_LOOKS],
                     help="Doodle look template (default: auto)")
+    ap.add_argument("--exclude", default=None, help="Comma-separated looks to exclude when --look auto")
     ap.add_argument("--text", default=None, help="Custom caption (English by default)")
     ap.add_argument("--font", default=None, choices=list(dk.FONTS.keys()),
                     help="Handwritten font key")
@@ -1202,14 +1326,43 @@ def main():
     ap.add_argument("--grid", default=None, help="Save a 10%% coordinate grid preview to this path and exit")
     args = ap.parse_args()
 
+    if args.batch:
+        out_dir = args.out_dir or os.path.dirname(os.path.abspath(args.batch[0]))
+        os.makedirs(out_dir, exist_ok=True)
+        ctxs = [PhotoContext(load_rgb(p), felt_mode=args.felt_mode) for p in args.batch]
+        plan = plan_batch_looks(ctxs, include_felt=args.include_felt)
+        cap_idx: dict[str, int] = {}
+        for i, (src_p, c, lk) in enumerate(zip(args.batch, ctxs, plan)):
+            stem = os.path.splitext(os.path.basename(src_p))[0]
+            dst_p = os.path.join(out_dir, f"{i + 1:02d}_{stem}_{lk}.png")
+            txt = None
+            if lk in BATCH_CAPTIONS:
+                k = cap_idx.get(lk, 0)
+                txt = BATCH_CAPTIONS[lk][k % len(BATCH_CAPTIONS[lk])]
+                cap_idx[lk] = k + 1
+            var = ("eyes" if i % 2 == 0 else "stars") if lk == "palm_gift" else None
+            info = render(
+                src_p, dst_p, look=lk, text=txt, variant=var,
+                felt_mode=args.felt_mode, no_spec=args.no_spec, _ctx=c,
+            )
+            print(f"[{i + 1}/{len(args.batch)}] OK  look={info['look']:<14} family={LOOK_FAMILY.get(lk, lk):<12} out={info['output']}")
+        return
+
+    if not args.photo:
+        ap.error("Provide `photo output` or `--batch photo1 photo2 ... --out-dir DIR`")
+
     if args.grid:
         save_grid(load_rgb(args.photo), args.grid)
         print(f"Grid saved: {args.grid}")
         return
 
+    if not args.output:
+        ap.error("output path is required unless --grid or --batch is used")
+
     look, text, font_key = args.look, args.text, args.font
     anchor = parse_anchor(args.anchor)
     side, variant, seed = args.side, args.variant, args.seed
+    excl = {x.strip() for x in args.exclude.split(",") if x.strip()} if args.exclude else None
 
     if args.spec:
         with open(args.spec, "r", encoding="utf-8-sig") as f:
@@ -1226,7 +1379,7 @@ def main():
     info = render(
         args.photo, args.output, look=look, text=text, font_key=font_key,
         anchor=anchor, side=side, variant=variant, felt_mode=args.felt_mode, seed=seed,
-        spec_out=args.spec_out, no_spec=args.no_spec,
+        spec_out=args.spec_out, no_spec=args.no_spec, exclude=excl,
     )
     print(f"OK  look={info['look']}  faces={info['faces']}  full_body={info['is_full_body']}  out={info['output']}")
 
