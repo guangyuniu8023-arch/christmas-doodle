@@ -90,6 +90,17 @@ def main():
         assert ht_count <= 1, f"too many human_tree looks ({ht_count}) in 5-photo batch: {batch_looks}"
         print(f"  OK  {'batch(5)':<15} looks={batch_looks} human_tree_count={ht_count}")
 
+        # Test 5-photo --batch --include-felt guarantees BOTH red_window & felt_tree
+        felt_dir = os.path.join(tmp, "batch_felt")
+        cmd_bf = [sys.executable, os.path.join(HERE, "make_doodle.py"),
+                  "--batch", *batch_photos, "--out-dir", felt_dir, "--include-felt", "--no-spec"]
+        rbf = subprocess.run(cmd_bf, capture_output=True, text=True)
+        assert rbf.returncode == 0, f"--batch --include-felt failed: {rbf.stderr}"
+        bf_looks = [ln.split("look=")[1].split()[0].strip(",)") for ln in rbf.stdout.splitlines() if "look=" in ln]
+        assert len(bf_looks) == 5 and len(set(bf_looks)) == 5, f"bad felt batch: {bf_looks}"
+        assert "red_window" in bf_looks and "felt_tree" in bf_looks, f"missing felt windows: {bf_looks}"
+        print(f"  OK  {'batch_felt(5)':<15} looks={bf_looks}")
+
         # Test cross-platform restore_original.py
         fake_ai = orig.copy()
         # Simulate slight color shift everywhere + bright red doodle in center-right

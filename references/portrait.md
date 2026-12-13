@@ -52,8 +52,9 @@ python scripts/make_doodle.py /tmp/cd_base_1.png final_1.png --look tree_star --
 # 给侧站留白底片加 08 圣诞大口袋
 python scripts/make_doodle.py /tmp/cd_base_2.png final_2.png --look santa_sack --side right --no-spec
 
-# 给俏皮半身底片加 02 真实红毛毡圆窗鱼眼
-python scripts/make_doodle.py /tmp/cd_base_3.png final_3.png --look red_window --no-spec
+# 给俏皮半身底片加 02 真实红毛毡圆窗鱼眼 / 05 绿毛毡树窗
+python scripts/make_doodle.py /tmp/cd_base_3.png final_3.png --look red_window --felt-mode fisheye --no-spec
+python scripts/make_doodle.py /tmp/cd_base_4.png final_4.png --look felt_tree  --felt-mode fisheye --no-spec
 ```
 
 > 仅当运行环境完全没有 Python 沙盒时，才在单次 `image_gen` 中一并描述手绘涂鸦元素。

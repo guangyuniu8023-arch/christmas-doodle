@@ -825,18 +825,29 @@ def composite_felt_window(rgb: np.ndarray, felt_name: str,
         need_w = int(round(fh * target_ar))
         pad_l = (need_w - fw) // 2
         pad_r = need_w - fw - pad_l
-        strip_l = felt_raw[:, :max(16, fw // 18), :]
-        strip_r = felt_raw[:, -max(16, fw // 18):, :]
-        left_fill = cv2.resize(strip_l, (max(1, pad_l), fh), interpolation=cv2.INTER_LINEAR)
-        right_fill = cv2.resize(strip_r, (max(1, pad_r), fh), interpolation=cv2.INTER_LINEAR)
+        strip_l = felt_raw[:, :max(16, fw // 16), :]
+        strip_r = felt_raw[:, -max(16, fw // 16):, :]
+        # Mirror-flip strips so boundary pixels match felt_raw seamlessly with zero crease!
+        left_fill = cv2.resize(strip_l[:, ::-1, :], (max(1, pad_l), fh), interpolation=cv2.INTER_LINEAR)
+        right_fill = cv2.resize(strip_r[:, ::-1, :], (max(1, pad_r), fh), interpolation=cv2.INTER_LINEAR)
         felt_pad = np.concatenate([left_fill, felt_raw, right_fill], axis=1)
     elif target_ar < felt_ar * 0.98:
         need_h = int(round(fw / target_ar))
         pad_t = (need_h - fh) // 2
         pad_b = need_h - fh - pad_t
         top_solid = felt_raw[:max(20, fh // 10), :, :]
-        top_fill = cv2.resize(top_solid, (fw, max(1, pad_t)), interpolation=cv2.INTER_LINEAR)
-        bot_fill = cv2.resize(top_solid[::-1], (fw, max(1, pad_b)), interpolation=cv2.INTER_LINEAR)
+        bot_cand = felt_raw[-max(20, fh // 10):, :, :]
+        if float(bot_cand[..., 3].min()) > 0.95:
+            bot_solid = bot_cand
+        else:
+            # Color-match top felt texture to the bottom opaque felt shade so there is zero color seam
+            bot_solid = top_solid.copy()
+            opaq = bot_cand[..., 3] > 0.95
+            if np.any(opaq):
+                ratio = bot_cand[opaq, :3].mean(axis=0) / np.maximum(top_solid[..., :3].mean(axis=(0, 1)), 1e-4)
+                bot_solid[..., :3] = np.clip(bot_solid[..., :3] * ratio[None, None, :], 0.0, 1.0)
+        top_fill = cv2.resize(top_solid[::-1, :, :], (fw, max(1, pad_t)), interpolation=cv2.INTER_LINEAR)
+        bot_fill = cv2.resize(bot_solid[::-1, :, :], (fw, max(1, pad_b)), interpolation=cv2.INTER_LINEAR)
         felt_pad = np.concatenate([top_fill, felt_raw, bot_fill], axis=0)
     else:
         felt_pad = felt_raw

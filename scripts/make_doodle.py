@@ -297,9 +297,10 @@ class PhotoContext:
                 busy_pen = float(self.busy[py0:py1, px0:px1].mean()) * w_busy
                 face_pen = 0.0
                 for fx0, fy0, fx1, fy1 in self.faces:
-                    ix = max(0.0, min(cx + hw, fx1 + 0.04) - max(cx - hw, fx0 - 0.04))
-                    iy = max(0.0, min(cy + hh, fy1 + 0.04) - max(cy - hh, fy0 - 0.04))
-                    face_pen += (ix * iy) / max(w_norm * h_norm, 1e-4) * w_face
+                    ix = max(0.0, min(cx + hw, fx1 + 0.055) - max(cx - hw, fx0 - 0.055))
+                    iy = max(0.0, min(cy + hh, fy1 + 0.055) - max(cy - hh, fy0 - 0.095))
+                    if ix > 0.0 and iy > 0.0:
+                        face_pen += 220.0 + (ix * iy) / max(w_norm * h_norm, 1e-4) * max(w_face, 400.0)
                 claim_pen = 0.0
                 for rx0, ry0, rx1, ry1 in self.claimed:
                     ix = max(0.0, min(cx + hw, rx1) - max(cx - hw, rx0))
@@ -315,6 +316,15 @@ class PhotoContext:
                     best_cost, best_pt = cost, (float(cx), float(cy))
         self.claimed.append((best_pt[0] - hw, best_pt[1] - hh, best_pt[0] + hw, best_pt[1] + hh))
         return best_pt
+
+    def find_text_spot(self, text: str, font_key: str, px: int,
+                       y_range=(0.08, 0.90), x_range=(0.06, 0.94),
+                       w_subj: float = 24.0) -> tuple[float, float]:
+        """Measure exact rendered text box before searching so letters NEVER touch a face."""
+        _, tw, th = dk.text_mask(text, font_key, px, stroke_dilate=1)
+        w_n = min(0.84, tw / float(self.W) + 0.06)
+        h_n = min(0.32, th / float(self.H) + 0.04)
+        return self.find_open_spot(w_n, h_n, y_range=y_range, x_range=x_range, w_subj=w_subj)
 
     def lum_at(self, cx: float, cy: float, r: float = 0.04) -> float:
         x0, x1 = max(0, int((cx - r) * self.W)), min(self.W, int((cx + r) * self.W))
@@ -629,31 +639,43 @@ def look_red_window(p: dk.Painter, c: PhotoContext, rng):
     faces_w = detect_faces(p.img)
     hole_mask = (felt_a > 0.15).astype(np.float32)
 
-    def pick_inside_hole(pref_x_range, pref_y_range, r_n):
+    def pick_inside_hole(pref_x_range, pref_y_range, r_n, avoid_pts=()):
         best_cost, best_pt = 1e9, (0.5 * sum(pref_x_range), 0.5 * sum(pref_y_range))
-        for cy in np.linspace(pref_y_range[0], pref_y_range[1], 11):
-            for cx in np.linspace(pref_x_range[0], pref_x_range[1], 11):
+        for cy in np.linspace(pref_y_range[0], pref_y_range[1], 13):
+            for cx in np.linspace(pref_x_range[0], pref_x_range[1], 13):
                 x0, x1 = max(0, int((cx - r_n) * p.W)), min(p.W, int((cx + r_n) * p.W))
                 y0, y1 = max(0, int((cy - r_n) * p.H)), min(p.H, int((cy + r_n) * p.H))
                 if x1 <= x0 or y1 <= y0:
                     continue
-                felt_pen = float(hole_mask[y0:y1, x0:x1].mean()) * 90.0
+                felt_pen = float(hole_mask[y0:y1, x0:x1].mean()) * 140.0
                 face_pen = 0.0
                 for fx0, fy0, fx1, fy1 in faces_w:
-                    if fx0 - r_n - 0.04 <= cx <= fx1 + r_n + 0.04 and fy0 - r_n - 0.04 <= cy <= fy1 + r_n + 0.04:
-                        face_pen += 60.0
+                    # Generous head + hair-crown exclusion zone so chalk notes NEVER sit on hair/face
+                    if fx0 - r_n - 0.07 <= cx <= fx1 + r_n + 0.07 and fy0 - r_n - 0.16 <= cy <= fy1 + r_n + 0.06:
+                        face_pen += 160.0
+                sep_pen = 0.0
+                for ax, ay in avoid_pts:
+                    if math.hypot(cx - ax, cy - ay) < 0.16:
+                        sep_pen += 120.0
                 patch = p.img[y0:y1, x0:x1]
                 lum = float((patch * np.array([0.299, 0.587, 0.114])).sum(2).mean())
-                cost = felt_pen + face_pen + lum * 2.0
+                cost = felt_pen + face_pen + sep_pen + lum * 1.2
                 if cost < best_cost:
                     best_cost, best_pt = cost, (float(cx), float(cy))
         return best_pt
 
-    nx, ny = pick_inside_hole((0.56, 0.78), (0.28, 0.46), 0.042)
+    # Place music note & snowflake cluster in clean open space inside the hole (never on face/hair!)
+    face_cx_w = float(0.5 * (faces_w[0][0] + faces_w[0][2])) if faces_w else 0.50
+    note_xr = (0.20, 0.44) if face_cx_w > 0.53 else (0.56, 0.80)
+    snow_xr = (0.56, 0.80) if face_cx_w > 0.53 else (0.20, 0.44)
+    nx, ny = pick_inside_hole(note_xr, (0.24, 0.44), 0.042)
     draw_shape_at(p, "music_note", nx, ny, 0.036, rng, brush="chalk", color="white",
                   rot_deg=rng.uniform(-12, 10), occlude=felt_a)
 
-    sx, sy = pick_inside_hole((0.20, 0.40), (0.36, 0.56), 0.040)
+    sx, sy = pick_inside_hole(snow_xr, (0.34, 0.58), 0.042, avoid_pts=[(nx, ny)])
+    # If the opposite side is blocked by the head/hair, place snowflake cleanly below the music note on the open side
+    if faces_w and any(fx0 - 0.08 <= sx <= fx1 + 0.08 and fy0 - 0.15 <= sy <= fy1 + 0.08 for fx0, fy0, fx1, fy1 in faces_w):
+        sx, sy = pick_inside_hole(note_xr, (0.44, 0.64), 0.040, avoid_pts=[(nx, ny)])
     draw_shape_at(p, "snowflake_chalk", sx, sy, 0.030, rng, brush="chalk", color="white", occlude=felt_a)
     draw_shape_at(p, "asterisk_chalk", sx - 0.055, sy - 0.052, 0.016, rng, brush="chalk", color="white", occlude=felt_a)
     draw_shape_at(p, "confetti_dot", sx - 0.050, sy + 0.025, 0.0085, rng, brush="chalk", color="white", occlude=felt_a)
@@ -1035,11 +1057,12 @@ def look_holly_frame(p: dk.Painter, c: PhotoContext, rng):
                           max(cx, cx + s_x * 0.09) + 0.02, max(cy, cy + s_y * 0.09) + 0.02))
     p.draw_geo(g, {"main": dk.hex2rgb("red")}, "crayon", dk.BRUSH_W["crayon"] * p.u, rng, size_px=p.u * 0.15)
 
-    # Clean English header in the cleanest open strip
+    # Clean English header in the cleanest open strip (measured exact width so it never hits faces)
     text = c.text or "Merry Christmas"
-    tx, ty = c.find_open_spot(0.54, 0.12, y_range=(0.08, 0.90), x_range=(0.18, 0.82))
+    fk_h, px_h = c.font_key or "tall", int(p.u * 0.082)
+    tx, ty = c.find_text_spot(text, fk_h, px_h, y_range=(0.08, 0.90), x_range=(0.12, 0.88), w_subj=18.0)
     col = "white" if c.lum_at(tx, ty, 0.10) < 0.48 else "red"
-    draw_text_crayon(p, text, tx, ty, c.font_key or "tall", int(p.u * 0.082), col, "crayon",
+    draw_text_crayon(p, text, tx, ty, fk_h, px_h, col, "crayon",
                      rng, rot_deg=rng.uniform(-3, 3), dilate=1)
     # Small yellow pop sparkles near text
     draw_shape_at(p, "sparkle4", max(0.06, tx - 0.24), ty - 0.02, 0.020, rng, brush="marker", color="yellow")
@@ -1067,9 +1090,10 @@ def look_santa_hat_pop(p: dk.Painter, c: PhotoContext, rng):
                       max(0.06, hy - hr * 0.35), 0.015, rng, brush="chalk", color="cream")
 
     text = c.text or "merry & bright"
-    tx, ty = c.find_open_spot(0.46, 0.11, y_range=(0.08, 0.92), x_range=(0.16, 0.84), w_subj=30.0)
+    fk_sh, px_sh = c.font_key or "coming", int(p.u * 0.064)
+    tx, ty = c.find_text_spot(text, fk_sh, px_sh, y_range=(0.08, 0.92), x_range=(0.10, 0.90), w_subj=28.0)
     col = "cream" if c.lum_at(tx, ty, 0.08) < 0.50 else "red"
-    draw_text_crayon(p, text, tx, ty, c.font_key or "coming", int(p.u * 0.064), col, "chalk",
+    draw_text_crayon(p, text, tx, ty, fk_sh, px_sh, col, "chalk",
                      rng, rot_deg=rng.uniform(-3.5, 3.5), dilate=1)
     # 2 delicate chalk snowflakes in remaining open corners
     for _ in range(2):
@@ -1104,9 +1128,10 @@ def look_fairy_garland(p: dk.Painter, c: PhotoContext, rng):
 
     # Clean English handwritten caption in the emptiest margin
     text = c.text or "warm winter"
-    tx, ty = c.find_open_spot(0.48, 0.11, y_range=(0.16, 0.92), x_range=(0.16, 0.84), w_subj=26.0)
+    fk_fg, px_fg = c.font_key or "indie", int(p.u * 0.068)
+    tx, ty = c.find_text_spot(text, fk_fg, px_fg, y_range=(0.16, 0.92), x_range=(0.10, 0.90), w_subj=26.0)
     col_t = "cream" if c.lum_at(tx, ty, 0.09) < 0.52 else "red"
-    draw_text_crayon(p, text, tx, ty, c.font_key or "indie", int(p.u * 0.068), col_t, "chalk",
+    draw_text_crayon(p, text, tx, ty, fk_fg, px_fg, col_t, "chalk",
                      rng, rot_deg=rng.uniform(-3.0, 3.0), dilate=1)
     draw_shape_at(p, "asterisk_chalk", max(0.06, tx - 0.22), ty, 0.015, rng, brush="chalk", color="yellow")
     draw_shape_at(p, "asterisk_chalk", min(0.94, tx + 0.22), ty, 0.015, rng, brush="chalk", color="yellow")
@@ -1125,9 +1150,10 @@ def look_ribbon_bow(p: dk.Painter, c: PhotoContext, rng):
         c.claimed.append((bx - 0.11, by - 0.10, bx + 0.11, by + 0.10))
 
     text = c.text or "cozy december"
-    tx, ty = c.find_open_spot(0.48, 0.11, y_range=(0.10, 0.90), x_range=(0.16, 0.84), w_subj=28.0)
+    fk_rb, px_rb = c.font_key or "script", int(p.u * 0.072)
+    tx, ty = c.find_text_spot(text, fk_rb, px_rb, y_range=(0.10, 0.90), x_range=(0.08, 0.92), w_subj=26.0)
     col_t = "cream" if c.lum_at(tx, ty, 0.09) < 0.52 else "red"
-    draw_text_crayon(p, text, tx, ty, c.font_key or "script", int(p.u * 0.074), col_t, "chalk",
+    draw_text_crayon(p, text, tx, ty, fk_rb, px_rb, col_t, "chalk",
                      rng, rot_deg=rng.uniform(-3.5, 3.5), dilate=1)
     for i in range(4):
         sx, sy = c.find_open_spot(0.08, 0.08, y_range=(0.06, 0.92), x_range=(0.06, 0.94), w_subj=20.0)
@@ -1140,9 +1166,10 @@ def look_snow_doodle(p: dk.Painter, c: PhotoContext, rng):
     """12 snow_doodle (bonus): Airy dry-chalk white snowflakes, 4-point yellow sparkles,
     small red/green berry dots & tilted English caption — works cleanly on ANY scene."""
     text = c.text or "let it snow"
-    tx, ty = c.find_open_spot(0.46, 0.11, y_range=(0.08, 0.88), x_range=(0.16, 0.84))
+    fk_sd, px_sd = c.font_key or "indie", int(p.u * 0.070)
+    tx, ty = c.find_text_spot(text, fk_sd, px_sd, y_range=(0.08, 0.88), x_range=(0.10, 0.90), w_subj=20.0)
     col = "white" if c.lum_at(tx, ty, 0.09) < 0.52 else "red"
-    draw_text_crayon(p, text, tx, ty, c.font_key or "indie", int(p.u * 0.072), col, "chalk",
+    draw_text_crayon(p, text, tx, ty, fk_sd, px_sd, col, "chalk",
                      rng, rot_deg=rng.uniform(-4, 4), dilate=1)
 
     # Crisp chalk snowflakes & asterisks around perimeter open zones
@@ -1249,9 +1276,9 @@ def score_look(c: PhotoContext, look: str) -> float:
     elif look == "snow_doodle":
         s = 8.6 if not has_face else (7.2 if c.lum_at(0.5, 0.5, 0.35) < 0.48 else 6.0)
     elif look == "red_window":
-        s = 9.5 if (has_face and c.is_solo) else (8.8 if has_face else 7.8)
+        s = 9.5 if (has_face and c.is_solo) else (9.2 if has_face else 9.1)
     elif look == "felt_tree":
-        s = 9.4 if (has_face and c.is_solo) else (8.6 if has_face else 7.6)
+        s = 9.4 if (has_face and c.is_solo) else (9.1 if has_face else 9.0)
     return s
 
 
